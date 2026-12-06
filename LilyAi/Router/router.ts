@@ -5,7 +5,7 @@ import type {
   NormalizedMessage,
   RouteResponse,
   RouteRule,
-} from './types.ts';
+} from '../types.ts';
 
 function formatReply(value: unknown): string {
   if (typeof value === 'string') {
@@ -14,10 +14,21 @@ function formatReply(value: unknown): string {
   if (value === undefined || value === null) {
     return 'Completed with no output.';
   }
+  if (
+    typeof value === 'object' &&
+    'formattedText' in value &&
+    typeof (value as {formattedText?: unknown}).formattedText === 'string'
+  ) {
+    return (value as {formattedText: string}).formattedText;
+  }
   return JSON.stringify(value);
 }
 
-export function createRouter(): LilyAiRouter {
+export interface ExtendedLilyAiRouter extends LilyAiRouter {
+  matchRule: (message: NormalizedMessage) => RouteRule | undefined;
+}
+
+export function createRouter(): ExtendedLilyAiRouter {
   const routes: RouteRule[] = [];
   const handlers = new Map<CapabilityKind, CapabilityHandler>();
 
@@ -45,8 +56,12 @@ export function createRouter(): LilyAiRouter {
     }));
   }
 
+  function matchRule(message: NormalizedMessage): RouteRule | undefined {
+    return routes.find((rule) => rule.match(message));
+  }
+
   async function dispatch(message: NormalizedMessage): Promise<RouteResponse> {
-    const matched = routes.find((rule) => rule.match(message));
+    const matched = matchRule(message);
     if (!matched) {
       return {
         ok: false,
@@ -69,7 +84,9 @@ export function createRouter(): LilyAiRouter {
     }
 
     try {
-      const input = matched.extractInput ? matched.extractInput(message) : {text: message.text};
+      const input = matched.extractInput
+        ? matched.extractInput(message)
+        : {text: message.text};
       const payload = await handler({
         kind: matched.targetKind,
         target: matched.targetName,
@@ -85,7 +102,8 @@ export function createRouter(): LilyAiRouter {
         payload,
       };
     } catch (error) {
-      const reason = error instanceof Error ? error.message : 'Unknown router error';
+      const reason =
+        error instanceof Error ? error.message : 'Unknown router error';
       return {
         ok: false,
         channel: message.channel,
@@ -100,6 +118,7 @@ export function createRouter(): LilyAiRouter {
     registerRoute,
     registerCapability,
     listRoutes,
+    matchRule,
     dispatch,
   };
 }

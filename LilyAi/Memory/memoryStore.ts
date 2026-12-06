@@ -1,0 +1,142 @@
+import type {ChannelName} from '../types.ts';
+import {createConfinedJsonStore, type ConfinedJsonStore} from './jsonPersistence.ts';
+
+export interface MemoryTurn {
+  channel: ChannelName;
+  conversationId: string;
+  senderId: string;
+  userText: string;
+  replyText: string;
+  topic: string;
+  timestamp: string;
+}
+
+export interface MemoryFact {
+  key: string;
+  value: string;
+  updatedAt: string;
+}
+
+interface PersistedMemoryState {
+  turns: MemoryTurn[];
+  facts: Record<string, MemoryFact>;
+}
+
+export interface MemoryStoreOptions {
+  persistDir?: string;
+  maxTurnsPerConversation?: number;
+}
+
+export interface MemoryStore {
+  recordTurn: (turn: MemoryTurn) => void;
+  getRecentTurns: (conversationId: string, limit?: number) => MemoryTurn[];
+  rememberFact: (key: string, value: string) => MemoryFact;
+  recallFacts: (query?: string) => MemoryFact[];
+  forgetFact: (key: string) => boolean;
+  clearConversation: (conversationId: string) => void;
+  getStats: () => {totalTurns: number; totalFacts: number; persisted: boolean};
+}
+
+export function createMemoryStore(
+  options: MemoryStoreOptions = {},
+): MemoryStore {
+  const maxTurns = options.maxTurnsPerConversation ?? 50;
+  const store: ConfinedJsonStore<PersistedMemoryState> | null = options.persistDir
+    ? createConfinedJsonStore<PersistedMemoryState>(
+        options.persistDir,
+        'memory.json',
+        () => ({turns: [], facts: {}}),
+      )
+    : null;
+
+  const state: PersistedMemoryState = store ? store.load() : {turns: [], facts: {}};
+
+  function flush(): void {
+    if (store) {
+      store.save(state);
+    }
+  }
+
+  function recordTurn(turn: MemoryTurn): void {
+    state.turns.push(turn);
+    const sameConv = state.turns.filter(
+      (t) => t.conversationId === turn.conversationId,
+    );
+    if (sameConv.length > maxTurns) {
+      const dropCount = sameConv.length - maxTurns;
+      let removed = 0;
+      state.turns = state.turns.filter((t) => {
+        if (t.conversationId === turn.conversationId && removed < dropCount) {
+          removed += 1;
+          return false;
+        }
+        return true;
+      });
+    }
+    flush();
+  }
+
+  function getRecentTurns(conversationId: string, limit = 8): MemoryTurn[] {
+    return state.turns
+      .filter((t) => t.conversationId === conversationId)
+      .slice(-limit);
+  }
+
+  function rememberFact(key: string, value: string): MemoryFact {
+    const cleanKey = key.trim().toLowerCase();
+    const fact: MemoryFact = {
+      key: cleanKey,
+      value: value.trim(),
+      updatedAt: new Date().toISOString(),
+    };
+    state.facts[cleanKey] = fact;
+    flush();
+    return fact;
+  }
+
+  function recallFacts(query?: string): MemoryFact[] {
+    const all = Object.values(state.facts);
+    if (!query || !query.trim()) {
+      return all;
+    }
+    const q = query.trim().toLowerCase();
+    return all.filter(
+      (f) => f.key.includes(q) || f.value.toLowerCase().includes(q),
+    );
+  }
+
+  function forgetFact(key: string): boolean {
+    const cleanKey = key.trim().toLowerCase();
+    if (!(cleanKey in state.facts)) {
+      return false;
+    }
+    delete state.facts[cleanKey];
+    flush();
+    return true;
+  }
+
+  function clearConversation(conversationId: string): void {
+    state.turns = state.turns.filter(
+      (t) => t.conversationId !== conversationId,
+    );
+    flush();
+  }
+
+  function getStats() {
+    return {
+      totalTurns: state.turns.length,
+      totalFacts: Object.keys(state.facts).length,
+      persisted: Boolean(store),
+    };
+  }
+
+  return {
+    recordTurn,
+    getRecentTurns,
+    rememberFact,
+    recallFacts,
+    forgetFact,
+    clearConversation,
+    getStats,
+  };
+}

@@ -2,6 +2,8 @@ import type {NormalizedMessage, RouteResponse} from '../LilyAi/types.ts';
 
 export interface TelegramConfig {
   botTokenEnvVar: string;
+  webhookSecretEnvVar?: string;
+  allowedUserIdsEnvVar?: string;
   webhookPath?: string;
 }
 
@@ -28,4 +30,5 @@ export interface TelegramAdapter {
     response: RouteResponse,
   ) => TelegramOutboundMessage;
   handleUpdate: (event: TelegramUpdateEvent) => Promise<TelegramOutboundMessage>;
+  sendOutbound: (outbound: TelegramOutboundMessage) => Promise<unknown>;
 }

@@ -3,6 +3,7 @@ import type {
   ToolDefinition,
   ToolExecutionResult,
   ToolRegistry,
+  ToolSummary,
 } from './types.ts';
 
 export function createToolRegistry(): ToolRegistry {
@@ -15,11 +16,20 @@ export function createToolRegistry(): ToolRegistry {
     tools.set(tool.name, tool);
   }
 
-  function list() {
-    return Array.from(tools.values(), ({name, description}) => ({
-      name,
-      description,
-    }));
+  function upsert(tool: ToolDefinition): void {
+    tools.set(tool.name, tool);
+  }
+
+  function list(): ReadonlyArray<ToolSummary> {
+    return Array.from(
+      tools.values(),
+      ({name, description, accessLevel, source}) => ({
+        name,
+        description,
+        accessLevel: accessLevel ?? 'read',
+        source: source ?? 'local',
+      }),
+    );
   }
 
   async function execute(
@@ -54,6 +64,7 @@ export function createToolRegistry(): ToolRegistry {
 
   return {
     register,
+    upsert,
     list,
     execute,
   };

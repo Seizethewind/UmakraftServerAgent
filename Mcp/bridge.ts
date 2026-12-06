@@ -1,45 +1,136 @@
+import {executeAuthenticatedFetch} from './httpTransport.ts';
+import {createMcpJsonRpcClient} from './jsonRpcClient.ts';
+import {createMcpServerRegistry} from './serverRegistry.ts';
 import type {
   McpBridge,
+  McpBridgeOptions,
   McpCapability,
+  McpEndpointResponse,
+  McpHttpRequestInput,
   McpInvocationResult,
+  McpJsonRpcRequestInput,
+  McpMaskedServerView,
   McpServerConfig,
 } from './types.ts';
+import {
+  assertHttpMethod,
+  McpPortError,
+  resolveOriginLockedUrl,
+} from './validators.ts';
 
-function buildCapabilityKey(serverId: string, name: string): string {
-  return `${serverId}:${name}`;
-}
-
-export function createMcpBridge(): McpBridge {
-  const servers = new Map<string, McpServerConfig>();
+export function createMcpBridge(options: McpBridgeOptions = {}): McpBridge {
+  const registry = createMcpServerRegistry(options.persistDir);
   const capabilities = new Map<string, McpCapability>();
+  const rpcClient = createMcpJsonRpcClient();
 
-  function registerServer(config: McpServerConfig): void {
-    if (servers.has(config.id)) {
-      throw new Error(`MCP server "${config.id}" is already registered.`);
+  function countServerCapabilities(serverId: string): number {
+    let count = 0;
+    for (const cap of capabilities.values()) {
+      if (cap.serverId === serverId) {
+        count += 1;
+      }
     }
-    servers.set(config.id, config);
+    return count;
   }
 
   function registerCapability(capability: McpCapability): void {
-    if (!servers.has(capability.serverId)) {
-      throw new Error(
+    if (!registry.has(capability.serverId)) {
+      throw new McpPortError(
         `MCP server "${capability.serverId}" must be registered before adding capabilities.`,
+        400,
       );
     }
-    const key = buildCapabilityKey(capability.serverId, capability.name);
-    capabilities.set(key, capability);
+    capabilities.set(`${capability.serverId}:${capability.name}`, capability);
   }
 
-  function listServers(): ReadonlyArray<McpServerConfig> {
-    return Array.from(servers.values());
-  }
-
-  function listCapabilities() {
-    return Array.from(capabilities.values(), ({serverId, name, description}) => ({
+  function ensureDefaultHttpCapability(serverId: string): void {
+    registerCapability({
       serverId,
-      name,
-      description,
-    }));
+      name: 'http',
+      description: `Execute HTTP request against registered MCP endpoint "${serverId}".`,
+      invoke: (args) => requestHttp(serverId, args as McpHttpRequestInput),
+    });
+  }
+
+  function registerServer(config: McpServerConfig): McpMaskedServerView {
+    const view = registry.register(config, countServerCapabilities);
+    ensureDefaultHttpCapability(view.id);
+    return {
+      ...view,
+      capabilityCount: countServerCapabilities(view.id),
+    };
+  }
+
+  function removeServer(serverId: string): boolean {
+    if (!registry.remove(serverId)) {
+      return false;
+    }
+    for (const [key, cap] of capabilities.entries()) {
+      if (cap.serverId === serverId) {
+        capabilities.delete(key);
+      }
+    }
+    return true;
+  }
+
+  async function requestHttp(
+    serverId: string,
+    input: McpHttpRequestInput,
+  ): Promise<McpEndpointResponse> {
+    const server = registry.getRaw(serverId);
+    const method = assertHttpMethod(input.method);
+    const url = resolveOriginLockedUrl(server.endpoint, input.path, input.query);
+    return executeAuthenticatedFetch(url, {
+      method,
+      headers: input.headers,
+      defaultHeaders: server.defaultHeaders,
+      auth: server.auth,
+      body: input.body,
+      timeoutMs: server.timeoutMs,
+    });
+  }
+
+  async function requestRpc(
+    serverId: string,
+    input: McpJsonRpcRequestInput,
+  ): Promise<unknown> {
+    const server = registry.getRaw(serverId);
+    return rpcClient.requestRpc(server, input.rpcMethod, input.params);
+  }
+
+  async function pingServer(serverId: string): Promise<McpEndpointResponse> {
+    const server = registry.getRaw(serverId);
+    if (server.transport === 'streamable-http' || server.transport === 'sse') {
+      const result = await rpcClient.initialize(server);
+      return {ok: true, status: 200, headers: {}, data: result};
+    }
+    return executeAuthenticatedFetch(server.endpoint, {
+      method: 'GET',
+      defaultHeaders: server.defaultHeaders,
+      auth: server.auth,
+      timeoutMs: server.timeoutMs,
+    });
+  }
+
+  async function discoverTools(serverId: string) {
+    const server = registry.getRaw(serverId);
+    await rpcClient.initialize(server);
+    const tools = await rpcClient.listTools(server);
+    const discovered = tools.map((tool) => {
+      registerCapability({
+        serverId,
+        name: tool.name,
+        description: tool.description ?? `MCP tool "${tool.name}" on "${serverId}".`,
+        inputSchema: tool.inputSchema,
+        invoke: (args) => rpcClient.callTool(server, tool.name, args),
+      });
+      return {
+        serverId,
+        name: tool.name,
+        description: tool.description ?? `MCP tool "${tool.name}" on "${serverId}".`,
+      };
+    });
+    return {serverId, discoveredCount: discovered.length, capabilities: discovered};
   }
 
   async function invoke(
@@ -55,15 +146,9 @@ export function createMcpBridge(): McpBridge {
         error: `MCP capability "${capabilityKey}" is not registered.`,
       };
     }
-
     try {
       const output = await capability.invoke(args);
-      return {
-        ok: true,
-        serverId: capability.serverId,
-        capabilityName: capability.name,
-        output,
-      };
+      return {ok: true, serverId: capability.serverId, capabilityName: capability.name, output};
     } catch (error) {
       return {
         ok: false,
@@ -74,11 +159,30 @@ export function createMcpBridge(): McpBridge {
     }
   }
 
+  registry.loadSaved((server) => ensureDefaultHttpCapability(server.id));
+
   return {
     registerServer,
+    updateServer: (serverId, patch) =>
+      registry.update(serverId, patch, countServerCapabilities),
+    removeServer,
+    getServer: (serverId) => registry.getView(serverId, countServerCapabilities),
+    listServers: () => registry.listViews(countServerCapabilities),
     registerCapability,
-    listServers,
-    listCapabilities,
+    listCapabilities: () =>
+      Array.from(
+        capabilities.values(),
+        ({serverId, name, description, inputSchema}) => ({
+          serverId,
+          name,
+          description,
+          inputSchema,
+        }),
+      ),
+    pingServer,
+    discoverTools,
+    requestHttp,
+    requestRpc,
     invoke,
   };
 }

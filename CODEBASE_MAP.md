@@ -4,6 +4,7 @@ This document reflects the actual structure, file responsibilities, and dependen
 
 ## Architecture Overview
 
+- **Web Server & UI (`Frontend/`)**: Hosts the Express web server entry (`Webserverstart.ts`) with `/api/health`, Vite dev middleware, static production serving, and the React entry shell.
 - **Channel Adapters (`Discord/`, `Telegram/`)**: Normalize platform-specific events into `NormalizedMessage` envelopes, forward them to `LilyAiRouter.dispatch()`, and format `RouteResponse` replies.
 - **Central Router (`LilyAi/`)**: Owns the core messaging contracts, route resolution, capability dispatch, and system-wide orchestration across channels, tools, and MCP.
 - **Capability Providers (`Tools/`, `Mcp/`)**: Self-contained registries for local executable tools and Model Context Protocol server bridges, invoked exclusively through `LilyAi`.
@@ -13,47 +14,115 @@ This document reflects the actual structure, file responsibilities, and dependen
 1. `LilyAi/types.ts` is a leaf contract file with zero external or sibling imports.
 2. `Tools/` and `Mcp/` are self-contained and never import from `Discord/`, `Telegram/`, or `LilyAi/`.
 3. `Discord/` and `Telegram/` depend only on `LilyAi/types.ts`.
-4. `LilyAi/orchestrator.ts` composes `LilyAi/router.ts`, `Discord/`, `Telegram/`, `Tools/`, and `Mcp/` together without circular dependencies.
+4. `LilyAi/orchestrator.ts` composes `LilyAi/*`, `Discord/`, `Telegram/`, `Tools/`, and `Mcp/` together without circular dependencies.
+5. `Frontend/Webserverstart.ts` boots `LilyAi` and mounts `/api/discord/*`, `/api/telegram/*`, `/api/tools/*`, `/api/mcp/*`, and `/api/lilyai/*` alongside `/api/health` and Vite/static frontend serving.
 
 ## Directory & File Inventory
 
 ### Root
-- `package.json`: Project metadata, dependencies, and `tsc --noEmit` build/lint scripts.
+- `package.json`: Project metadata, `dev`/`start` scripts launching `Frontend/Webserverstart.ts`, and `vite build && tsc --noEmit` build verification.
 - `tsconfig.json`: TypeScript compiler settings (`ES2022`, `bundler` resolution, `noEmit: true`).
 - `metadata.json`: AI Studio application metadata (`LilyAi Router`).
-- `index.html`: Deferred frontend HTML shell (no active UI scripts yet).
-- `vite.config.ts`: Preserved Vite configuration for future frontend work.
+- `index.html`: HTML shell loading typography and `/Frontend/main.tsx`.
+- `vite.config.ts`: Vite + React + Tailwind configuration.
 - `.env.example`: Environment variable template.
 - `README.md`: Repository entry overview.
 - `CODEBASE_MAP.md`: This architectural map.
 
-### `LilyAi/` (Central Router & Orchestrator)
-- `LilyAi/types.ts`: Channel, normalized message, route rule, and router interface contracts.
-- `LilyAi/router.ts`: `createRouter()` implementation for route matching and capability dispatch.
-- `LilyAi/orchestrator.ts`: `createLilyAiSystem()` factory wiring `Discord`, `Telegram`, `Tools`, and `Mcp` to the router.
+### `Frontend/` (Web Server & React Entry)
+- `Frontend/Webserverstart.ts`: Exports `startWebServer()` running Express on port 3000 with `/api/health`, mounted `/api/discord/*`, `/api/telegram/*`, `/api/tools/*`, `/api/mcp/*`, and `/api/lilyai/*` routes, and Vite dev/static serving.
+- `Frontend/main.tsx`: React root mount entry importing `App.tsx` and `styles.css`.
+- `Frontend/App.tsx`: Minimal developer workspace UI verifying `/api/health` and displaying connected domains.
+- `Frontend/styles.css`: Tailwind CSS v4 imports and typography theme tokens.
+- `Frontend/README.md`: Domain documentation for `Frontend`.
+
+### `LilyAi/` (Modular Brain, Central Router & Orchestrator)
+- `LilyAi/types.ts`: Channel (`discord`, `telegram`, `http`), normalized message, route rule, and router contracts.
+- `LilyAi/AgentCore/agentCore.ts`: `createAgentCore()` deterministic pipeline coordinating context, role, topic, memory, router, task, and response.
+- `LilyAi/Context/contextBuilder.ts`: `buildTurnContext()` assembling turn context snapshots.
+- `LilyAi/Role/roleStore.ts`: `createRoleManager()` resolving sender roles and gating capability access.
+- `LilyAi/Topic/topicClassifier.ts`: `createTopicClassifier()` classifying messages into domain topics.
+- `LilyAi/Memory/jsonPersistence.ts`: Path-confined JSON persistence helper for Memory and Task.
+- `LilyAi/Memory/memoryStore.ts`: `createMemoryStore()` managing conversation turns and named facts.
+- `LilyAi/Personality/personalityStore.ts`: `createPersonalityManager()` managing tone, greeting, sign-off, and traits.
+- `LilyAi/Prompts/promptTemplates.ts`: Deterministic greeting, help, fallback, and system snapshot templates.
+- `LilyAi/Router/router.ts`: `createRouter()` rule matching and capability dispatch engine.
+- `LilyAi/Task/taskStore.ts`: `createTaskManager()` managing queued, active, completed, and cancelled tasks.
+- `LilyAi/Response/responseComposer.ts`: `composeResponse()` shaping replies by personality and channel.
+- `LilyAi/httpStateRoutes.ts`: Express routes for `/memory`, `/tasks`, and `/personality`.
+- `LilyAi/httpRouter.ts`: `createLilyAiExpressRouter()` exposing `/api/lilyai/*` endpoints.
+- `LilyAi/mcpToolRoutes.ts`: Registers `/search`, `/research`, `/ask`, `/uma`, `/tool`, `/mcp-sync` routes and read/write MCP tool role gating.
+- `LilyAi/orchestrator.ts`: `createLilyAiSystem()` wiring all 10 LilyAi subsystems, auto MCP sync, and `Discord`, `Telegram`, `Tools`, and `Mcp`.
 - `LilyAi/index.ts`: Public barrel exports for `LilyAi`.
 - `LilyAi/README.md`: Domain documentation for `LilyAi`.
 
-### `Discord/` (Discord Channel Adapter)
+### `Discord/` (Discord Adapter & Full REST API v10)
 - `Discord/types.ts`: Discord configuration, inbound/outbound payload, and adapter contracts.
-- `Discord/adapter.ts`: `createDiscordAdapter()` normalizing Discord events and formatting replies.
+- `Discord/adapter.ts`: `createDiscordAdapter()` normalizing events, formatting replies, and sending outbound messages.
+- `Discord/restTypes.ts`: Shared REST v10 transport, error, and config status contracts.
+- `Discord/restClient.ts`: Native `fetch` REST client, `assertSnowflake()`, `DiscordApiError`, and rate-limit retry handling.
+- `Discord/channelsApi.ts`: Channel, thread, typing, and permission overwrite request methods.
+- `Discord/messagesApi.ts`: Message, reply, bulk-delete, pin, and reaction request methods.
+- `Discord/commandsApi.ts`: Global/guild slash command CRUD and interaction callback/followup methods.
+- `Discord/guildsApi.ts`: Guild, guild channel, member, and role request methods.
+- `Discord/webhooksModApi.ts`: Webhook CRUD/execution, bans, kicks, timeouts, and audit log request methods.
+- `Discord/api.ts`: `createDiscordApi()` unifying all five Discord resource clients.
+- `Discord/httpHelpers.ts`: Express error-handling wrapper and query/body/reason validators.
+- `Discord/routesChannels.ts`: Express routes for `/health`, channels, threads, and permissions.
+- `Discord/routesMessages.ts`: Express routes for messages, pins, and reactions.
+- `Discord/routesCommands.ts`: Express routes for slash commands and interaction callbacks.
+- `Discord/routesGuildsMod.ts`: Express routes for guilds, members, roles, webhooks, and moderation.
+- `Discord/httpRouter.ts`: `createDiscordExpressRouter()` mounting all `/api/discord/*` routes.
+- `Discord/lilyAiCapability.ts`: `createDiscordCapabilityHandler()` mapping `LilyAi` invocations to `DiscordApi`.
 - `Discord/index.ts`: Public barrel exports for `Discord`.
 - `Discord/README.md`: Domain documentation for `Discord`.
 
-### `Telegram/` (Telegram Channel Adapter)
+### `Telegram/` (Telegram Adapter, Full Bot API & Mobile Control)
 - `Telegram/types.ts`: Telegram configuration, update/outbound payload, and adapter contracts.
-- `Telegram/adapter.ts`: `createTelegramAdapter()` normalizing Telegram updates and formatting replies.
+- `Telegram/adapter.ts`: `createTelegramAdapter()` normalizing updates, formatting replies, and sending outbound messages.
+- `Telegram/restTypes.ts`: Shared Bot API response, keyboard, raw update, and config status contracts.
+- `Telegram/validators.ts`: Chat/user ID validators, HTTPS SSRF URL validation, and `TelegramApiError`.
+- `Telegram/restClient.ts`: Native `fetch` Bot API client and rate-limit retry handling.
+- `Telegram/messagesApi.ts`: Send/edit/delete/forward/copy/pin messages, chat actions, and photo/document methods.
+- `Telegram/commandsApi.ts`: Bot command CRUD, callback query acknowledgement, and mobile inline keyboard builder.
+- `Telegram/updatesApi.ts`: `getMe`, webhook management, and `getUpdates` API methods.
+- `Telegram/groupsApi.ts`: Group info, admin/member lookup, ban/unban/restrict, and forum topic methods.
+- `Telegram/api.ts`: `createTelegramApi()` unifying all four Bot API resource clients.
+- `Telegram/accessControl.ts`: `TELEGRAM_ALLOWED_USER_IDS` allowlist and constant-time webhook secret verification.
+- `Telegram/updateProcessor.ts`: Shared webhook/polling update normalizer, allowlist gate, and reply dispatcher.
+- `Telegram/polling.ts`: Managed `getUpdates` long-polling service (`start`, `stop`, `getStatus`).
+- `Telegram/httpHelpers.ts`: Express error-handling wrapper and query/body/ID validators.
+- `Telegram/routesMessages.ts`: Express routes for messages, pins, actions, and media.
+- `Telegram/routesCommandsWebhook.ts`: Express routes for `/health`, `/me`, commands, callbacks, and verified `/webhook`.
+- `Telegram/routesGroupsPolling.ts`: Express routes for polling control, updates, chats, and moderation.
+- `Telegram/httpRouter.ts`: `createTelegramExpressRouter()` mounting all `/api/telegram/*` routes.
+- `Telegram/lilyAiCapability.ts`: `createTelegramCapabilityHandler()` mapping `LilyAi` invocations to `TelegramApi`.
+- `Telegram/mobileRoutes.ts`: `registerTelegramMobileRoutes()` registering `/start`, `/menu`, `/status`, `/routes`, `/tools`, and `/mcp`.
 - `Telegram/index.ts`: Public barrel exports for `Telegram`.
 - `Telegram/README.md`: Domain documentation for `Telegram`.
 
-### `Tools/` (Local Tool Registry)
-- `Tools/types.ts`: Tool context, definition, execution result, and registry contracts.
+### `Tools/` (Local Tool Registry, Websearch & Web Research)
+- `Tools/types.ts`: Tool context, registry, `web.search`, and `web.research` input/output contracts.
 - `Tools/registry.ts`: `createToolRegistry()` managing tool registration and safe execution.
+- `Tools/urlSafety.ts`: `ToolInputError`, public `http:`/`https:` URL validator, DNS private-IP blocker, redirect verifier, and bounded fetch helper.
+- `Tools/htmlExtractor.ts`: Deterministic HTML entity decoder, metadata/heading extractor, plain-text stripper, and sentence ranker.
+- `Tools/searchProviders.ts`: Zero-key DuckDuckGo HTML/Instant search parser with automatic Wikipedia fallback (`runWebSearch()`).
+- `Tools/webResearch.ts`: Concurrent multi-page research pipeline compiling ranked findings and source citations (`runWebResearch()`).
+- `Tools/webTools.ts`: `registerDefaultWebTools()` registering `web.search` and `web.research`.
+- `Tools/httpRouter.ts`: `createToolsExpressRouter()` exposing `/api/tools/*` health, list, sync, search, research, and execute routes.
 - `Tools/index.ts`: Public barrel exports for `Tools`.
 - `Tools/README.md`: Domain documentation for `Tools`.
 
-### `Mcp/` (Model Context Protocol Bridge)
-- `Mcp/types.ts`: MCP server config, capability descriptor, invocation result, and bridge contracts.
-- `Mcp/bridge.ts`: `createMcpBridge()` managing server registration, capability lookup, and invocation.
+### `Mcp/` (Universal MCP Port & HTTP Endpoint Bridge)
+- `Mcp/types.ts`: MCP server config, auth modes (`none`, `bearer`, `header`, `basic`), masked views, HTTP/JSON-RPC request, and bridge contracts.
+- `Mcp/validators.ts`: `McpPortError`, `assertMcpServerId()`, public HTTPS + explicit localhost URL validator, origin-locked sub-path resolver, and HTTP method/header checks.
+- `Mcp/authHeaders.ts`: Server-side auth header builder (`Bearer`, custom header, `Basic`) and token masking helpers (`maskAuthConfig()`, `sanitizeServerView()`).
+- `Mcp/persistence.ts`: Path-confined JSON persistence (`mcp-servers.json`) with `0o600` file permissions.
+- `Mcp/httpTransport.ts`: Timeout-bounded native `fetch` wrapper with `redirect: 'manual'` and validated headers.
+- `Mcp/jsonRpcClient.ts`: MCP JSON-RPC 2.0 client supporting JSON and SSE responses plus `initialize`, `tools/list`, and `tools/call`.
+- `Mcp/serverRegistry.ts`: Server CRUD normalization, auth token preservation on updates, and persistence coordination.
+- `Mcp/bridge.ts`: `createMcpBridge()` composing server registry, HTTP REST proxy, JSON-RPC dispatch, ping, and tool discovery.
+- `Mcp/secretSync.ts`: `createMcpSecretSyncer()` loading `UMAKRAFT_MCP_URL` / `UMAKRAFT_MCP_API_KEY` (with aliases), auto-discovering 30 tools, classifying read/write access, and mirroring into `Tools`.
+- `Mcp/httpRouter.ts`: `createMcpExpressRouter()` exposing `/api/mcp/*` CRUD, sync, ping, discover, universal request, and capability invocation routes.
 - `Mcp/index.ts`: Public barrel exports for `Mcp`.
 - `Mcp/README.md`: Domain documentation for `Mcp`.

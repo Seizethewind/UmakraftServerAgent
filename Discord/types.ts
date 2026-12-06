@@ -29,4 +29,5 @@ export interface DiscordAdapter {
     response: RouteResponse,
   ) => DiscordOutboundMessage;
   handleEvent: (event: DiscordInboundEvent) => Promise<DiscordOutboundMessage>;
+  sendOutbound: (outbound: DiscordOutboundMessage) => Promise<unknown>;
 }

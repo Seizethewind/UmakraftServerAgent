@@ -3,6 +3,7 @@ import type {
   NormalizedMessage,
   RouteResponse,
 } from '../LilyAi/types.ts';
+import {createTelegramApi, type TelegramApi} from './api.ts';
 import type {
   TelegramAdapter,
   TelegramConfig,
@@ -13,6 +14,11 @@ import type {
 export function createTelegramAdapter(
   config: TelegramConfig,
   router: LilyAiRouter,
+  api: TelegramApi = createTelegramApi({
+    botTokenEnvVar: config.botTokenEnvVar,
+    webhookSecretEnvVar: config.webhookSecretEnvVar,
+    allowedUserIdsEnvVar: config.allowedUserIdsEnvVar,
+  }),
 ): TelegramAdapter {
   function normalizeUpdate(event: TelegramUpdateEvent): NormalizedMessage {
     return {
@@ -47,10 +53,18 @@ export function createTelegramAdapter(
     return formatReply(event, response);
   }
 
+  async function sendOutbound(outbound: TelegramOutboundMessage): Promise<unknown> {
+    return api.messages.sendMessage(outbound.chatId, {
+      text: outbound.text,
+      reply_to_message_id: outbound.replyToMessageId,
+    });
+  }
+
   return {
     config,
     normalizeUpdate,
     formatReply,
     handleUpdate,
+    sendOutbound,
   };
 }

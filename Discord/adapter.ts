@@ -3,6 +3,7 @@ import type {
   NormalizedMessage,
   RouteResponse,
 } from '../LilyAi/types.ts';
+import {createDiscordApi, type DiscordApi} from './api.ts';
 import type {
   DiscordAdapter,
   DiscordConfig,
@@ -13,6 +14,9 @@ import type {
 export function createDiscordAdapter(
   config: DiscordConfig,
   router: LilyAiRouter,
+  api: DiscordApi = createDiscordApi({
+    botTokenEnvVar: config.botTokenEnvVar,
+  }),
 ): DiscordAdapter {
   function normalizeEvent(event: DiscordInboundEvent): NormalizedMessage {
     return {
@@ -47,10 +51,21 @@ export function createDiscordAdapter(
     return formatReply(event, response);
   }
 
+  async function sendOutbound(outbound: DiscordOutboundMessage): Promise<unknown> {
+    return api.messages.sendMessage(outbound.channelId, {
+      content: outbound.content,
+      message_reference: {
+        message_id: outbound.replyToMessageId,
+        fail_if_not_exists: false,
+      },
+    });
+  }
+
   return {
     config,
     normalizeEvent,
     formatReply,
     handleEvent,
+    sendOutbound,
   };
 }

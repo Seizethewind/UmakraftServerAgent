@@ -4,8 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --port=3000 --host=0.0.0.0",
-    "build": "tsc --noEmit",
+    "dev": "tsx Frontend/Webserverstart.ts",
+    "start": "NODE_ENV=production tsx Frontend/Webserverstart.ts",
+    "build": "vite build && tsc --noEmit",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"

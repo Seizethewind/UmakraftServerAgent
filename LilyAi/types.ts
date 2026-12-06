@@ -1,6 +1,6 @@
-export type ChannelName = 'discord' | 'telegram';
+export type ChannelName = 'discord' | 'telegram' | 'http';
 
-export type CapabilityKind = 'tool' | 'mcp';
+export type CapabilityKind = 'tool' | 'mcp' | 'discord' | 'telegram';
 
 export interface NormalizedMessage {
   id: string;
