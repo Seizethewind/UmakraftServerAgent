@@ -1,7 +1,14 @@
 import {Router} from 'express';
 import type {AgentCore} from './AgentCore/index.ts';
+import type {BehaviorEngine} from './Behavior/index.ts';
+import type {ConversationEngine} from './Conversation/index.ts';
+import {mountLilyAiAssistantRoutes} from './httpAssistantRoutes.ts';
+import {mountLilyAiConversationRoutes} from './httpConversationRoutes.ts';
 import {getBodyObject, mountLilyAiStateRoutes} from './httpStateRoutes.ts';
+import type {KnowledgeStore} from './Knowledge/index.ts';
+import type {LearningStore} from './Learning/index.ts';
 import type {MemoryStore} from './Memory/index.ts';
+import type {ModelRouter} from './ModelRouter/index.ts';
 import type {PersonalityManager} from './Personality/index.ts';
 import type {RoleManager} from './Role/index.ts';
 import type {TaskManager} from './Task/index.ts';
@@ -16,24 +23,48 @@ export interface LilyAiHttpDeps {
   memory: MemoryStore;
   personality: PersonalityManager;
   tasks: TaskManager;
+  knowledge: KnowledgeStore;
+  learning: LearningStore;
+  behavior: BehaviorEngine;
+  modelRouter: ModelRouter;
+  conversation?: ConversationEngine;
 }
 
 const VALID_CHANNELS = new Set<ChannelName>(['discord', 'telegram', 'http']);
 
 export function createLilyAiExpressRouter(deps: LilyAiHttpDeps): Router {
   const http = Router();
-  const {agent, router, roles, topics, memory, personality, tasks} = deps;
+  const {
+    agent,
+    router,
+    roles,
+    topics,
+    memory,
+    personality,
+    tasks,
+    knowledge,
+    learning,
+    behavior,
+    modelRouter,
+    conversation,
+  } = deps;
 
   http.get('/status', (_req, res) => {
     res.json({
       ok: true,
       data: {
+        activeProfileId: personality.getActiveProfileId(),
         personality: personality.getProfile(),
         routesCount: router.listRoutes().length,
         rolesCount: roles.listRoles().length,
         topicsCount: topics.listTopics().length,
         memory: memory.getStats(),
         tasks: tasks.getStats(),
+        knowledge: knowledge.getStats(),
+        learning: learning.getStats(),
+        modelProvider: modelRouter.getActiveProviderId(),
+        pendingConfirmations: behavior.listPending().length,
+        conversationStatesCount: conversation?.listStates().length ?? 0,
       },
     });
   });
@@ -71,6 +102,15 @@ export function createLilyAiExpressRouter(deps: LilyAiHttpDeps): Router {
   });
 
   mountLilyAiStateRoutes(http, {memory, personality, tasks});
+  mountLilyAiAssistantRoutes(http, {
+    agent,
+    personality,
+    knowledge,
+    learning,
+    behavior,
+    modelRouter,
+  });
+  mountLilyAiConversationRoutes(http, {conversation, learning, modelRouter});
 
   http.get('/roles', (_req, res) => {
     res.json({ok: true, data: roles.listRoles()});

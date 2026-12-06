@@ -45,6 +45,8 @@ export const DEFAULT_MOBILE_COMMANDS: TelegramBotCommand[] = [
   {command: 'research', description: 'Research a topic across top pages'},
   {command: 'ask', description: 'Ask LilyAi Umakraft hub a question'},
   {command: 'uma', description: 'Run a synced Umakraft or MCP tool'},
+  {command: 'profile', description: 'Switch active LilyAi personality profile'},
+  {command: 'confirm', description: 'Confirm a staged write action'},
   {command: 'mcp_sync', description: 'Sync 30 remote MCP tools from secrets'},
   {command: 'mcp', description: 'List registered MCP capabilities'},
 ];

@@ -1,0 +1,147 @@
+import type {MemoryTurn} from '../Memory/index.ts';
+import type {TopicMatch} from '../Topic/index.ts';
+import type {
+  ConversationIntent,
+  ConversationStyleId,
+  DialogueState,
+  EmotionSignal,
+  IntentAnalysis,
+  SpeechAct,
+} from './types.ts';
+
+const EMOTION_PATTERNS: Array<[EmotionSignal, RegExp]> = [
+  ['tired', /\b(tired|exhausted|drained|burnout|burnt out|sleepy|long day)\b|😭|😩|🥱/i],
+  ['frustrated', /\b(stuck|annoyed|frustrated|broken|bug|failing|again|hate|ugh)\b|😤|😠|🤦/i],
+  ['stressed', /\b(stressed|overwhelmed|anxious|worried|deadline|panic)\b|😰|😥/i],
+  ['excited', /\b(awesome|yay|worked|fixed|excited|love|happy|great|nice)\b|🎉|🥳|😄|❤️/i],
+  ['curious', /\b(wonder|curious|brainstorm|idea|imagine|what if|how does|why does)\b|🤔/i],
+];
+
+const TECHNICAL_PATTERN =
+  /\b(api|backend|frontend|server|database|sql|bug|error|code|coding|typescript|python|express|route|deploy|docker|mcp|debug|endpoint|auth|regex)\b/i;
+const TASK_PATTERN =
+  /^\/|\b(create|add|schedule|remind|search|research|run|execute|fetch|fix my|help me|can you|please)\b/i;
+const CREATIVE_PATTERN =
+  /\b(story|brainstorm|idea|design|character|imagine|worldbuild|write a|concept|name ideas)\b/i;
+const CLOSING_PATTERN =
+  /^(bye|goodbye|see ya|good night|gn|thanks|thank you|ttyl|catch you later)\b/i;
+const OPENING_PATTERN = /^(hi|hello|hey|yo|morning|evening|sup|hiya)\b/i;
+
+function detectEmotion(text: string): EmotionSignal {
+  for (const [emotion, pattern] of EMOTION_PATTERNS) {
+    if (pattern.test(text)) return emotion;
+  }
+  return 'neutral';
+}
+
+function inferTopic(
+  text: string,
+  topicMatch: TopicMatch,
+  state?: DialogueState,
+): string {
+  const lower = text.toLowerCase();
+  if (/backend|api|server|endpoint|database/.test(lower)) return 'backend troubleshooting';
+  if (/coding|code|typescript|bug|debug|compile/.test(lower)) return 'software development';
+  if (/tired|exhausted|break|rest|burnout|long day/.test(lower)) return 'energy and rest';
+  if (CREATIVE_PATTERN.test(lower)) return 'creative exploration';
+  if (topicMatch.topic !== 'general') return topicMatch.topic;
+  if (state?.activeTopic && text.trim().split(/\s+/).length <= 8) {
+    return state.activeTopic;
+  }
+  const cleaned = text.replace(/[^\w\s]/g, ' ').trim().split(/\s+/).slice(0, 4).join(' ');
+  return cleaned ? cleaned.toLowerCase() : 'general chat';
+}
+
+function detectSpeechAct(
+  text: string,
+  inferredTopic: string,
+  state?: DialogueState,
+): SpeechAct {
+  const trimmed = text.trim();
+  if (CLOSING_PATTERN.test(trimmed)) return 'closing';
+  if (
+    state &&
+    state.topicHistory.includes(inferredTopic) &&
+    state.activeTopic !== inferredTopic
+  ) {
+    return 'returning_topic';
+  }
+  if (state?.lastFollowUpQuestion && !trimmed.endsWith('?') && state.turnCount > 0) {
+    return 'answering_question';
+  }
+  if (OPENING_PATTERN.test(trimmed) && trimmed.split(/\s+/).length <= 4) {
+    return 'opening';
+  }
+  if (trimmed.endsWith('?') || /\b(how|what|why|can you|could you|help)\b/i.test(trimmed)) {
+    return 'asking_help';
+  }
+  return 'sharing_experience';
+}
+
+function pickStyle(
+  intent: ConversationIntent,
+  emotion: EmotionSignal,
+  text: string,
+  profileId: string,
+): ConversationStyleId {
+  if (CREATIVE_PATTERN.test(text)) return 'creative';
+  if (intent === 'emotional' || emotion === 'tired' || emotion === 'stressed') {
+    return 'companion';
+  }
+  if (intent === 'technical') {
+    return emotion === 'frustrated' ? 'companion' : 'technical';
+  }
+  if (profileId === 'operator' && intent === 'task_request') return 'professional';
+  if (profileId === 'researcher' && intent !== 'casual') return 'technical';
+  if (intent === 'task_request') return 'professional';
+  return 'casual';
+}
+
+export function analyzeConversationInput(params: {
+  text: string;
+  topicMatch: TopicMatch;
+  recentTurns: MemoryTurn[];
+  dialogueState?: DialogueState;
+  profileId: string;
+}): IntentAnalysis {
+  const {text, topicMatch, dialogueState, profileId} = params;
+  const trimmed = text.trim();
+  const emotion = detectEmotion(trimmed);
+  const inferredTopic = inferTopic(trimmed, topicMatch, dialogueState);
+  const speechAct = detectSpeechAct(trimmed, inferredTopic, dialogueState);
+
+  let intent: ConversationIntent = 'casual';
+  let confidence = 0.72;
+
+  if (trimmed.split(/\s+/).length <= 2 && /^(it|this|that|hmm|uh|help|why)\??$/i.test(trimmed)) {
+    intent = 'ambiguous';
+    confidence = 0.78;
+  } else if (emotion === 'tired' || emotion === 'frustrated' || emotion === 'stressed') {
+    intent = 'emotional';
+    confidence = 0.88;
+  } else if (TECHNICAL_PATTERN.test(trimmed)) {
+    intent = 'technical';
+    confidence = 0.86;
+  } else if (TASK_PATTERN.test(trimmed)) {
+    intent = 'task_request';
+    confidence = 0.82;
+  } else if (dialogueState?.activeTopic && speechAct === 'answering_question') {
+    intent = dialogueState.previousIntent ?? 'casual';
+    confidence = 0.8;
+  }
+
+  const styleRecommendation = pickStyle(intent, emotion, trimmed, profileId);
+  const shouldAskFollowUp =
+    speechAct !== 'closing' &&
+    (intent === 'emotional' || intent === 'ambiguous' || speechAct === 'sharing_experience');
+
+  return {
+    intent,
+    speechAct,
+    emotion,
+    confidence,
+    inferredTopic,
+    styleRecommendation,
+    shouldAskFollowUp,
+  };
+}

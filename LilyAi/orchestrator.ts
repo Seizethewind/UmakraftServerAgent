@@ -1,7 +1,6 @@
 import {
   createDiscordAdapter,
   createDiscordApi,
-  createDiscordCapabilityHandler,
   type DiscordAdapter,
   type DiscordApi,
   type DiscordConfig,
@@ -15,7 +14,6 @@ import {
 import {
   createTelegramAdapter,
   createTelegramApi,
-  createTelegramCapabilityHandler,
   createTelegramPoller,
   createTelegramUpdateProcessor,
   parseAllowedUserIds,
@@ -33,7 +31,24 @@ import {
   type ToolRegistry,
 } from '../Tools/index.ts';
 import {createAgentCore, type AgentCore} from './AgentCore/index.ts';
+import {createBehaviorEngine, type BehaviorEngine} from './Behavior/index.ts';
+import {
+  buildBehaviorToolHooks,
+  registerSystemCapabilities,
+} from './capabilityWiring.ts';
+import {
+  createConversationEngine,
+  type ConversationEngine,
+} from './Conversation/index.ts';
+import {createKnowledgeStore, type KnowledgeStore} from './Knowledge/index.ts';
+import {createLearningStore, type LearningStore} from './Learning/index.ts';
+import {registerLilyAiToolRoutes} from './mcpToolRoutes.ts';
 import {createMemoryStore, type MemoryStore} from './Memory/index.ts';
+import {
+  createModelRouter,
+  createOpenAiCompatibleProvider,
+  type ModelRouter,
+} from './ModelRouter/index.ts';
 import {
   createPersonalityManager,
   type PersonalityManager,
@@ -42,10 +57,6 @@ import {createRoleManager, type RoleManager} from './Role/index.ts';
 import {createRouter} from './Router/index.ts';
 import {createTaskManager, type TaskManager} from './Task/index.ts';
 import {createTopicClassifier, type TopicClassifier} from './Topic/index.ts';
-import {
-  assertMcpToolAuthorized,
-  registerLilyAiToolRoutes,
-} from './mcpToolRoutes.ts';
 import type {LilyAiRouter} from './types.ts';
 
 export interface OrchestratorConfig {
@@ -62,6 +73,11 @@ export interface LilyAiSystem {
   memory: MemoryStore;
   personality: PersonalityManager;
   tasks: TaskManager;
+  knowledge: KnowledgeStore;
+  learning: LearningStore;
+  behavior: BehaviorEngine;
+  modelRouter: ModelRouter;
+  conversation: ConversationEngine;
   tools: ToolRegistry;
   mcp: McpBridge;
   mcpSync: McpSecretSyncer;
@@ -93,15 +109,23 @@ export function createLilyAiSystem(
   };
 
   const roles = createRoleManager({
-    ownerIds: Array.from(
-      parseAllowedUserIds(telegramConfig.allowedUserIdsEnvVar),
-    ),
+    ownerIds: Array.from(parseAllowedUserIds(telegramConfig.allowedUserIdsEnvVar)),
     operatorIds: Array.from(parseAllowedUserIds('LILYAI_OPERATOR_IDS')),
   });
   const topics = createTopicClassifier();
   const memory = createMemoryStore({persistDir});
-  const personality = createPersonalityManager();
+  const personality = createPersonalityManager({persistDir});
   const tasks = createTaskManager({persistDir});
+  const knowledge = createKnowledgeStore({persistDir});
+  const learning = createLearningStore({persistDir});
+  const behavior = createBehaviorEngine();
+  const modelRouter = createModelRouter();
+  const openAiProvider = createOpenAiCompatibleProvider();
+  modelRouter.registerProvider(openAiProvider);
+  if (openAiProvider.isAvailable()) {
+    modelRouter.setActiveProvider(openAiProvider.id);
+  }
+  const conversation = createConversationEngine({persistDir});
 
   const discordConfig = config.discord ?? {botTokenEnvVar: 'DISCORD_BOT_TOKEN'};
   const discordApi = createDiscordApi({
@@ -113,49 +137,12 @@ export function createLilyAiSystem(
     allowedUserIdsEnvVar: telegramConfig.allowedUserIdsEnvVar,
   });
 
-  router.registerCapability('tool', async (invocation) => {
-    const effectiveTool =
-      invocation.target === 'tool.dispatch' &&
-      typeof invocation.input.toolName === 'string'
-        ? invocation.input.toolName.trim()
-        : invocation.target;
-    if (invocation.target === 'mcp.sync') {
-      const role = roles.resolveRole(invocation.source);
-      if (role.id !== 'owner') {
-        throw new Error(`Role "${role.id}" cannot run mcp.sync; owner role required.`);
-      }
-    }
-    assertMcpToolAuthorized(roles, invocation.source, tools, effectiveTool);
-    const result = await tools.execute(invocation.target, invocation.input, {
-      channel: invocation.source.channel,
-      senderId: invocation.source.senderId,
-      conversationId: invocation.source.conversationId,
-    });
-    if (!result.ok) {
-      throw new Error(result.error ?? `Tool "${invocation.target}" failed.`);
-    }
-    return result.output;
-  });
-
-  router.registerCapability('mcp', async (invocation) => {
-    const role = roles.resolveRole(invocation.source);
-    if (role.id !== 'owner' && role.id !== 'operator') {
-      throw new Error(`Role "${role.id}" is not permitted to invoke MCP.`);
-    }
-    const result = await mcp.invoke(invocation.target, invocation.input);
-    if (!result.ok) {
-      throw new Error(result.error ?? `MCP "${invocation.target}" failed.`);
-    }
-    return result.output;
-  });
-
-  router.registerCapability('discord', createDiscordCapabilityHandler(discordApi));
-  router.registerCapability('telegram', createTelegramCapabilityHandler(telegramApi));
+  registerSystemCapabilities({router, tools, roles, mcp, discordApi, telegramApi});
   registerTelegramMobileRoutes({router, tools, mcp});
   registerLilyAiToolRoutes({router, tools, mcpSync});
-
   void mcpSync.sync();
 
+  const hooks = buildBehaviorToolHooks({tools, roles});
   const agent = createAgentCore({
     router,
     roles,
@@ -163,6 +150,12 @@ export function createLilyAiSystem(
     memory,
     personality,
     tasks,
+    knowledge,
+    learning,
+    behavior,
+    modelRouter,
+    conversation,
+    ...hooks,
   });
 
   const channelRouter: LilyAiRouter = {
@@ -185,6 +178,11 @@ export function createLilyAiSystem(
     memory,
     personality,
     tasks,
+    knowledge,
+    learning,
+    behavior,
+    modelRouter,
+    conversation,
     tools,
     mcp,
     mcpSync,

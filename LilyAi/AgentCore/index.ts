@@ -5,3 +5,4 @@ export type {
   AgentProcessResult,
   AgentTrace,
 } from './agentCore.ts';
+export type {ConversationTrace} from './agentConversationFlow.ts';

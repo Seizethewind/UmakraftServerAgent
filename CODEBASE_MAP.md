@@ -32,29 +32,55 @@ This document reflects the actual structure, file responsibilities, and dependen
 ### `Frontend/` (Web Server & React Entry)
 - `Frontend/Webserverstart.ts`: Exports `startWebServer()` running Express on port 3000 with `/api/health`, mounted `/api/discord/*`, `/api/telegram/*`, `/api/tools/*`, `/api/mcp/*`, and `/api/lilyai/*` routes, and Vite dev/static serving.
 - `Frontend/main.tsx`: React root mount entry importing `App.tsx` and `styles.css`.
-- `Frontend/App.tsx`: Minimal developer workspace UI verifying `/api/health` and displaying connected domains.
+- `Frontend/App.tsx`: Developer workspace UI verifying `/api/health`, hosting the LilyAi Conversation Console, and displaying connected domains.
+- `Frontend/components/ConversationConsole.tsx`: Multi-channel conversation tester with profile switching, starter prompts, and message composer.
+- `Frontend/components/TurnMessageItem.tsx`: Individual conversation turn display with helpful/needs-work feedback actions.
+- `Frontend/components/DialogueInspector.tsx`: Live Dialogue State, six-point turn evaluation, and active model provider panel.
+- `Frontend/hooks/useConversationSession.ts`: Client state hook managing `/api/lilyai/*` chat turns, profiles, feedback, and session resets.
+- `Frontend/types/conversation.ts`: Shared frontend TypeScript contracts for conversation traces and model providers.
 - `Frontend/styles.css`: Tailwind CSS v4 imports and typography theme tokens.
 - `Frontend/README.md`: Domain documentation for `Frontend`.
 
-### `LilyAi/` (Modular Brain, Central Router & Orchestrator)
+### `LilyAi/` (Modular Assistant Core, Central Router & Orchestrator)
 - `LilyAi/types.ts`: Channel (`discord`, `telegram`, `http`), normalized message, route rule, and router contracts.
-- `LilyAi/AgentCore/agentCore.ts`: `createAgentCore()` deterministic pipeline coordinating context, role, topic, memory, router, task, and response.
-- `LilyAi/Context/contextBuilder.ts`: `buildTurnContext()` assembling turn context snapshots.
-- `LilyAi/Role/roleStore.ts`: `createRoleManager()` resolving sender roles and gating capability access.
-- `LilyAi/Topic/topicClassifier.ts`: `createTopicClassifier()` classifying messages into domain topics.
-- `LilyAi/Memory/jsonPersistence.ts`: Path-confined JSON persistence helper for Memory and Task.
+- `LilyAi/AgentCore/agentCore.ts`: `createAgentCore()` pipeline coordinating behavior, context, model router, commands, conversation, and memory.
+- `LilyAi/AgentCore/agentCommands.ts`: Deterministic handlers for profiles, notes, preferences, feedback, memory, tasks, and help.
+- `LilyAi/AgentCore/agentConversationFlow.ts`: `runConversationalTurn()` executing planned dialogue turns and logging quality evaluations.
+- `LilyAi/AgentCore/agentRouteFlow.ts`: Scoped `/confirm` / `/cancel` resolution and route/write-confirmation staging.
+- `LilyAi/Behavior/behaviorEngine.ts`: `createBehaviorEngine()` missing-parameter prompts and 5-minute scoped write confirmations.
+- `LilyAi/Context/contextBuilder.ts`: `buildTurnContext()` assembling turn snapshots with Knowledge and Learning preferences.
+- `LilyAi/Conversation/types.ts`: Contracts for intents, speech acts, emotions, dialogue phases, styles, policy, and quality evaluations.
+- `LilyAi/Conversation/policy.ts`: `createConversationPolicyStore()` typed JSON/TypeScript policy and 5 dynamic styles (`casual`, `technical`, `companion`, `professional`, `creative`).
+- `LilyAi/Conversation/intentRecognizer.ts`: `analyzeConversationInput()` classifying user intent, emotion, speech act, topic, and style recommendation.
+- `LilyAi/Conversation/dialogueState.ts`: `createDialogueStateManager()` tracking per-conversation topic continuity, phases, and follow-ups.
+- `LilyAi/Conversation/promptBuilder.ts`: `buildConversationPlan()` creating structured LLM briefs and natural deterministic fallbacks.
+- `LilyAi/Conversation/feedbackEvaluator.ts`: `evaluateConversationTurn()` running six-point conversational quality checks.
+- `LilyAi/Conversation/conversationEngine.ts`: `createConversationEngine()` standalone dialogue management coordinator.
+- `LilyAi/Conversation/index.ts`: Public barrel exports for `LilyAi/Conversation`.
+- `LilyAi/Knowledge/knowledgeStore.ts`: `createKnowledgeStore()` document notes store with keyword search and optional JSON persistence.
+- `LilyAi/Learning/learningStore.ts`: `createLearningStore()` user preferences, feedback log, and conversation evaluations with optional JSON persistence.
+- `LilyAi/Memory/jsonPersistence.ts`: Path-confined JSON persistence helper shared across Memory, Task, Personality, Knowledge, Learning, and Conversation.
 - `LilyAi/Memory/memoryStore.ts`: `createMemoryStore()` managing conversation turns and named facts.
-- `LilyAi/Personality/personalityStore.ts`: `createPersonalityManager()` managing tone, greeting, sign-off, and traits.
+- `LilyAi/ModelRouter/modelRouter.ts`: `createModelRouter()` pluggable provider slot defaulting to `deterministic`.
+- `LilyAi/ModelRouter/openAiProvider.ts`: `createOpenAiCompatibleProvider()` server-side OpenAI-compatible HTTP provider with deterministic fallback.
+- `LilyAi/Personality/profiles.ts`: Built-in `lily`, `researcher`, and `operator` persona definitions and behavior rules.
+- `LilyAi/Personality/personalityStore.ts`: `createPersonalityManager()` switching and persisting personality profiles.
 - `LilyAi/Prompts/promptTemplates.ts`: Deterministic greeting, help, fallback, and system snapshot templates.
+- `LilyAi/Response/responseComposer.ts`: `composeResponse()` shaping replies by active profile, learned preferences, and channel limits.
+- `LilyAi/Role/roleStore.ts`: `createRoleManager()` resolving sender roles and gating capability access.
 - `LilyAi/Router/router.ts`: `createRouter()` rule matching and capability dispatch engine.
 - `LilyAi/Task/taskStore.ts`: `createTaskManager()` managing queued, active, completed, and cancelled tasks.
-- `LilyAi/Response/responseComposer.ts`: `composeResponse()` shaping replies by personality and channel.
+- `LilyAi/Topic/topicClassifier.ts`: `createTopicClassifier()` classifying messages into domain topics.
+- `LilyAi/capabilityWiring.ts`: System capability handlers (`tool`, `mcp`, `discord`, `telegram`) and Behavior write/confirm hooks.
 - `LilyAi/httpStateRoutes.ts`: Express routes for `/memory`, `/tasks`, and `/personality`.
+- `LilyAi/httpAssistantRoutes.ts`: Express routes for `/profiles`, `/personality/profile`, `/knowledge`, `/learning`, `/models`, `/behavior`, and `/confirm`.
+- `LilyAi/httpConversationRoutes.ts`: Express routes for `/conversation`, `/conversation/policy`, `/conversation/state/:conversationId`, and `/models/active`.
 - `LilyAi/httpRouter.ts`: `createLilyAiExpressRouter()` exposing `/api/lilyai/*` endpoints.
 - `LilyAi/mcpToolRoutes.ts`: Registers `/search`, `/research`, `/ask`, `/uma`, `/tool`, `/mcp-sync` routes and read/write MCP tool role gating.
-- `LilyAi/orchestrator.ts`: `createLilyAiSystem()` wiring all 10 LilyAi subsystems, auto MCP sync, and `Discord`, `Telegram`, `Tools`, and `Mcp`.
+- `LilyAi/orchestrator.ts`: `createLilyAiSystem()` wiring all 15 LilyAi subsystems, auto MCP sync, and `Discord`, `Telegram`, `Tools`, and `Mcp`.
 - `LilyAi/index.ts`: Public barrel exports for `LilyAi`.
 - `LilyAi/README.md`: Domain documentation for `LilyAi`.
+- `LilyAi/REFERENCE.md`: AI Assistant Framework architecture reference mapping blueprint pillars to current and planned modules.
 
 ### `Discord/` (Discord Adapter & Full REST API v10)
 - `Discord/types.ts`: Discord configuration, inbound/outbound payload, and adapter contracts.

@@ -1,3 +1,4 @@
+import type {KnowledgeEntry} from '../Knowledge/index.ts';
 import type {MemoryFact, MemoryTurn} from '../Memory/index.ts';
 import type {PersonalityProfile} from '../Personality/index.ts';
 import type {RoleProfile} from '../Role/index.ts';
@@ -12,6 +13,8 @@ export interface TurnContext {
   personality: PersonalityProfile;
   recentTurns: MemoryTurn[];
   relevantFacts: MemoryFact[];
+  relevantKnowledge: KnowledgeEntry[];
+  preferences: Record<string, string>;
   activeTasks: LilyTask[];
   builtAt: string;
 }
@@ -23,6 +26,8 @@ export interface ContextInputs {
   personality: PersonalityProfile;
   recentTurns: MemoryTurn[];
   relevantFacts: MemoryFact[];
+  relevantKnowledge?: KnowledgeEntry[];
+  preferences?: Record<string, string>;
   activeTasks: LilyTask[];
 }
 
@@ -34,6 +39,8 @@ export function buildTurnContext(inputs: ContextInputs): TurnContext {
     personality: inputs.personality,
     recentTurns: inputs.recentTurns,
     relevantFacts: inputs.relevantFacts,
+    relevantKnowledge: inputs.relevantKnowledge ?? [],
+    preferences: inputs.preferences ?? {},
     activeTasks: inputs.activeTasks,
     builtAt: new Date().toISOString(),
   };

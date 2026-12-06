@@ -10,12 +10,12 @@ export interface ComposeOptions {
 
 function applyPersonalityTone(ctx: TurnContext, body: string): string {
   const {tone, signOff} = ctx.personality;
+  const preferredStyle = ctx.preferences.tone?.toLowerCase();
+  const effectiveTone = preferredStyle || tone;
   let formatted = body.trim();
 
-  if (tone === 'warm' && !formatted.startsWith('Hi')) {
-    formatted = `${formatted}`;
-  } else if (tone === 'technical') {
-    formatted = `[${ctx.topic.topic}:${ctx.role.id}] ${formatted}`;
+  if (effectiveTone === 'technical') {
+    formatted = `[${ctx.personality.id}:${ctx.topic.topic}:${ctx.role.id}] ${formatted}`;
   }
 
   if (signOff.trim()) {
