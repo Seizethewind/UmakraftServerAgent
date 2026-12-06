@@ -1,11 +1,16 @@
-<div align="center">
+# LilyAi Router
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Central routing and orchestration hub connecting **Discord** and **Telegram** messaging channels with **Tools** and **Mcp** capabilities.
 
-  <h1>Built with AI Studio</h2>
+## Structure
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+- [Codebase Map](./CODEBASE_MAP.md) — Complete directory, module, and dependency reference.
+- `LilyAi/` — Central router, normalization contracts, and system orchestrator.
+- `Discord/` — Discord channel adapter and event normalization.
+- `Telegram/` — Telegram channel adapter and update normalization.
+- `Tools/` — Local tool registry and typed execution contracts.
+- `Mcp/` — Model Context Protocol server registry and capability bridge.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Verification
 
-</div>
+- `npm run build` and `npm run lint` run TypeScript type-checking (`tsc --noEmit`) across all five domain directories.

@@ -1,0 +1,6 @@
+{
+  "name": "LilyAi Router",
+  "description": "Modular multi-channel routing architecture orchestrating Discord, Telegram, Tools, and MCP.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
