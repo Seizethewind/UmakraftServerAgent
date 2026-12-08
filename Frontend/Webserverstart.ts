@@ -19,6 +19,7 @@ import {
   createCorsMiddleware,
   parseAllowedCorsOrigins,
   registerGracefulShutdown,
+  shouldAutoStartChannels,
   startTelegramTransport,
 } from './deploymentRuntime.ts';
 
@@ -121,14 +122,16 @@ export async function startWebServer(
     });
   }
 
-  if (lilyAi.telegramApi.rest.getConfigStatus().hasBotToken) {
-    await startTelegramTransport({
-      api: lilyAi.telegramApi,
-      poller: lilyAi.telegramPoller,
-    });
-  }
-  if (lilyAi.discordApi.rest.getConfigStatus().hasBotToken) {
-    lilyAi.discordGateway.start();
+  if (shouldAutoStartChannels(isProduction)) {
+    if (lilyAi.telegramApi.rest.getConfigStatus().hasBotToken) {
+      await startTelegramTransport({
+        api: lilyAi.telegramApi,
+        poller: lilyAi.telegramPoller,
+      });
+    }
+    if (lilyAi.discordApi.rest.getConfigStatus().hasBotToken) {
+      lilyAi.discordGateway.start();
+    }
   }
 
   const server = await new Promise<Server>((resolve) => {

@@ -35,6 +35,7 @@ import {
   buildAgentHybridRecall,
   buildLocalSnapshotReaders,
   buildStorePersistenceHooks,
+  createInboundDeduper,
   createUsageLogStore,
   hydrateLilyFromNeon,
   type LocalSnapshotReaders,
@@ -157,10 +158,20 @@ export function createLilyAiSystem(config: OrchestratorConfig = {}): LilyAiSyste
     listRoutes: router.listRoutes,
     dispatch: async (message) => (await agent.processMessage(message)).response,
   };
+  const claimInboundOnce = createInboundDeduper(() => persistence.bundle);
   const discord = createDiscordAdapter(discordConfig, channelRouter, discordApi);
-  const discordGateway = createDiscordGateway(discordConfig, discordApi, discord);
+  const discordGateway = createDiscordGateway(
+    discordConfig,
+    discordApi,
+    discord,
+    (id) => claimInboundOnce(`discord:${id}`),
+  );
   const telegram = createTelegramAdapter(telegramConfig, channelRouter, telegramApi);
-  const processTelegramUpdate = createTelegramUpdateProcessor(telegramApi, telegram);
+  const processTelegramUpdate = createTelegramUpdateProcessor(
+    telegramApi,
+    telegram,
+    (id) => claimInboundOnce(`telegram:${id}`),
+  );
   const telegramPoller = createTelegramPoller(telegramApi, processTelegramUpdate);
   const stores = {memory, knowledge, learning, tasks, personality, conversation, mcp, usageLogs};
 

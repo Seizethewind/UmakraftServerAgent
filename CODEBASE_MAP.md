@@ -110,6 +110,7 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `LilyAi/Database/hybridRecall.ts`: `buildAgentHybridRecall()` injecting Neon hybrid RAG into `AgentCore`.
 - `LilyAi/Database/usageAnalytics.ts`: Time-window (`Lifetime`, `Today`, `Week`, `Month`, `Year`) and bucketed chart aggregator plus JSON/memory `UsageLogStore`.
 - `LilyAi/Database/neonUsageRepo.ts`: Neon repository persisting and loading `model_usage_logs`.
+- `LilyAi/Database/neonDedupe.ts`: Cross-instance inbound message/update deduplicator backed by bounded memory and Neon `inbound_dedupe`.
 - `LilyAi/Database/index.ts`: Public barrel exports for `LilyAi/Database`.
 - `LilyAi/Knowledge/knowledgeStore.ts`: `createKnowledgeStore()` document notes store with keyword search, Neon hooks, and JSON fallback.
 - `LilyAi/Learning/learningStore.ts`: `createLearningStore()` user preferences, feedback log, and conversation evaluations with optional JSON persistence.

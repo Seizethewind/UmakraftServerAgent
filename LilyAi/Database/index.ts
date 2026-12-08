@@ -78,3 +78,4 @@ export {
   type UsageSummarySnapshot,
   type UsageWindowSummary,
 } from './usageAnalytics.ts';
+export {createInboundDeduper, type ClaimInboundFn} from './neonDedupe.ts';

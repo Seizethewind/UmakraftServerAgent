@@ -49,6 +49,7 @@ function toUpdateEvent(raw: TelegramRawUpdate): {
 export function createTelegramUpdateProcessor(
   api: TelegramApi,
   adapter: TelegramAdapter,
+  claimUpdate?: (updateId: number) => Promise<boolean>,
 ) {
   return async (raw: TelegramRawUpdate): Promise<ProcessedUpdateResult> => {
     const {event, callbackQueryId} = toUpdateEvent(raw);
@@ -85,6 +86,10 @@ export function createTelegramUpdateProcessor(
       await api.commands
         .answerCallbackQuery({callback_query_id: callbackQueryId})
         .catch(() => undefined);
+    }
+
+    if (claimUpdate && !(await claimUpdate(raw.update_id))) {
+      return {accepted: true, reason: 'DUPLICATE_UPDATE', updateId: raw.update_id};
     }
 
     const outbound = await adapter.handleUpdate(event);

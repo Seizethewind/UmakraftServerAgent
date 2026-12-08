@@ -1,6 +1,8 @@
 import type {DiscordApi} from './api.ts';
 import {
   BASE_GATEWAY_INTENTS,
+  buildIdentifyPayload,
+  createBoundedIdTracker,
   extractDiscordInboundEvent,
   FULL_GATEWAY_INTENTS,
   resolveGatewaySocketUrl,
@@ -17,10 +19,13 @@ export function createDiscordGateway(
   config: DiscordConfig,
   api: DiscordApi,
   adapter: DiscordAdapter,
+  claimMessage?: (messageId: string) => Promise<boolean>,
 ): DiscordGateway {
   let running = false;
   let connected = false;
+  let connecting = false;
   let socket: WebSocket | null = null;
+  const trackMessageId = createBoundedIdTracker(500);
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let sequence: number | null = null;
@@ -54,23 +59,13 @@ export function createDiscordGateway(
   }
 
   function identifyOrResume(token: string) {
-    if (sessionId && resumeUrl) {
-      sendPayload({op: 6, d: {token, session_id: sessionId, seq: sequence ?? 0}});
-      return;
-    }
-    sendPayload({
-      op: 2,
-      d: {
-        token,
-        intents,
-        properties: {os: 'linux', browser: 'umakraft-server', device: 'umakraft-server'},
-      },
-    });
+    sendPayload(buildIdentifyPayload({token, intents, sessionId, resumeUrl, sequence}));
   }
 
   async function handleMessageEvent(raw: DiscordGatewayMessageData) {
     const inbound = extractDiscordInboundEvent(raw, botUserId);
-    if (!inbound) return;
+    if (!inbound || !trackMessageId(inbound.messageId)) return;
+    if (claimMessage && !(await claimMessage(inbound.messageId))) return;
     try {
       const reply = await adapter.handleEvent(inbound);
       if (reply.content.trim()) await adapter.sendOutbound(reply);
@@ -90,17 +85,20 @@ export function createDiscordGateway(
   }
 
   async function connectSocket() {
-    if (!running) return;
-    const token = process.env[config.botTokenEnvVar]?.trim();
-    if (!token) {
-      lastError = `Missing ${config.botTokenEnvVar}.`;
-      running = false;
-      return;
-    }
-
-    const wsUrl = resumeUrl || (await resolveGatewaySocketUrl(api));
-    const ws = new WebSocket(wsUrl);
-    socket = ws;
+    if (!running || connecting) return;
+    if (socket && socket.readyState <= WebSocket.OPEN) return;
+    connecting = true;
+    try {
+      const token = process.env[config.botTokenEnvVar]?.trim();
+      if (!token) {
+        lastError = `Missing ${config.botTokenEnvVar}.`;
+        running = false;
+        return;
+      }
+      const wsUrl = resumeUrl || (await resolveGatewaySocketUrl(api));
+      if (!running) return;
+      const ws = new WebSocket(wsUrl);
+      socket = ws;
 
     ws.addEventListener('message', (event) => {
       const payload = JSON.parse(String(event.data)) as DiscordGatewayPayload;
@@ -116,15 +114,9 @@ export function createDiscordGateway(
         }
         ws.close(4000, 'Resetting session');
       } else if (payload.op === 0 && payload.t === 'READY') {
-        const ready = payload.d as {
-          session_id?: string;
-          resume_gateway_url?: string;
-          user?: {id?: string; username?: string};
-        };
+        const ready = payload.d as {session_id?: string; resume_gateway_url?: string; user?: {id?: string; username?: string}};
         sessionId = ready.session_id ?? '';
-        resumeUrl = ready.resume_gateway_url
-          ? `${ready.resume_gateway_url.replace(/\/+$/, '')}/?v=10&encoding=json`
-          : '';
+        resumeUrl = ready.resume_gateway_url ? `${ready.resume_gateway_url.replace(/\/+$/, '')}/?v=10&encoding=json` : '';
         botUserId = ready.user?.id ?? '';
         botUsername = ready.user?.username ?? '';
         connected = true;
@@ -158,6 +150,9 @@ export function createDiscordGateway(
     ws.addEventListener('error', () => {
       lastError = 'Discord Gateway WebSocket error.';
     });
+    } finally {
+      connecting = false;
+    }
   }
 
   return {

@@ -132,3 +132,13 @@ export function registerGracefulShutdown(
   process.once('SIGINT', handleSignal);
   process.once('SIGTERM', handleSignal);
 }
+
+export function shouldAutoStartChannels(
+  isProduction: boolean,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  const override = env.AUTO_START_CHANNELS?.trim().toLowerCase();
+  if (override === 'false') return false;
+  if (override === 'true') return true;
+  return isProduction;
+}

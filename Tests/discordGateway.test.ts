@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {extractDiscordInboundEvent} from '../Discord/gatewayHelpers.ts';
+import {
+  createBoundedIdTracker,
+  extractDiscordInboundEvent,
+} from '../Discord/gatewayHelpers.ts';
+import {shouldAutoStartChannels} from '../Frontend/deploymentRuntime.ts';
+import {createInboundDeduper} from '../LilyAi/Database/neonDedupe.ts';
 
 const BOT_ID = '1552885521498378262';
 
@@ -85,4 +90,34 @@ test('extractDiscordInboundEvent strips guild bot mentions and !lily prefixes', 
   );
   assert.ok(prefixed);
   assert.equal(prefixed.content, 'summarize today');
+});
+
+test('inbound dedupers and dev channel gate prevent duplicate bot replies', async () => {
+  const track = createBoundedIdTracker(2);
+  assert.equal(track('m1'), true);
+  assert.equal(track('m1'), false);
+  assert.equal(track('m2'), true);
+  assert.equal(track('m3'), true);
+  assert.equal(track('m1'), true);
+
+  const claimed = new Set<string>();
+  const mockBundle = {
+    sql: {
+      query: async (_sql: string, params?: unknown[]) => {
+        const key = String(params?.[0] ?? '');
+        if (claimed.has(key)) return [];
+        claimed.add(key);
+        return [{dedupe_key: key}];
+      },
+    },
+  };
+  const deduperA = createInboundDeduper(() => mockBundle as never);
+  const deduperB = createInboundDeduper(() => mockBundle as never);
+  assert.equal(await deduperA('discord:999'), true);
+  assert.equal(await deduperB('discord:999'), false);
+
+  assert.equal(shouldAutoStartChannels(false, {}), false);
+  assert.equal(shouldAutoStartChannels(false, {AUTO_START_CHANNELS: 'true'}), true);
+  assert.equal(shouldAutoStartChannels(true, {}), true);
+  assert.equal(shouldAutoStartChannels(true, {AUTO_START_CHANNELS: 'false'}), false);
 });

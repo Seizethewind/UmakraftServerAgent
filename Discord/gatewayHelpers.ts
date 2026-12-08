@@ -101,3 +101,36 @@ export function extractDiscordInboundEvent(
     createdAt: raw.timestamp ?? new Date().toISOString(),
   };
 }
+
+export function createBoundedIdTracker(limit = 500): (id: string) => boolean {
+  const seen = new Set<string>();
+  return (id: string): boolean => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    if (seen.size > limit) {
+      const oldest = seen.values().next().value;
+      if (oldest) seen.delete(oldest);
+    }
+    return true;
+  };
+}
+
+export function buildIdentifyPayload(opts: {
+  token: string;
+  intents: number;
+  sessionId: string;
+  resumeUrl: string;
+  sequence: number | null;
+}): Record<string, unknown> {
+  if (opts.sessionId && opts.resumeUrl) {
+    return {op: 6, d: {token: opts.token, session_id: opts.sessionId, seq: opts.sequence ?? 0}};
+  }
+  return {
+    op: 2,
+    d: {
+      token: opts.token,
+      intents: opts.intents,
+      properties: {os: 'linux', browser: 'umakraft-server', device: 'umakraft-server'},
+    },
+  };
+}

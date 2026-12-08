@@ -106,6 +106,10 @@ const CORE_DDL_STATEMENTS: ReadonlyArray<string> = [
     timestamp TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_model_usage_ts ON model_usage_logs (timestamp DESC)`,
+  `CREATE TABLE IF NOT EXISTS inbound_dedupe (
+    dedupe_key TEXT PRIMARY KEY,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
 ];
 
 async function bootstrapTables(
