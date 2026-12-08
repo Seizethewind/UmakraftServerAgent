@@ -1,5 +1,6 @@
 import type {TurnContext} from '../Context/index.ts';
 import type {
+  ChatMessage,
   ConversationPlan,
   ConversationPolicy,
   DialogueState,
@@ -8,12 +9,16 @@ import type {
   StyleProfile,
 } from './types.ts';
 
-function formatRecentTurns(ctx: TurnContext): string {
-  if (ctx.recentTurns.length === 0) return 'None (fresh conversation).';
-  return ctx.recentTurns
-    .slice(-4)
-    .map((t) => `User: ${t.userText}\n${ctx.personality.name}: ${t.replyText}`)
-    .join('\n');
+function buildChatMessages(ctx: TurnContext): ChatMessage[] {
+  const history: ChatMessage[] = [];
+  for (const turn of ctx.recentTurns.slice(-6)) {
+    const userText = turn.userText.trim();
+    const replyText = turn.replyText.trim();
+    if (userText) history.push({role: 'user', content: userText});
+    if (replyText) history.push({role: 'assistant', content: replyText});
+  }
+  history.push({role: 'user', content: ctx.message.text.trim()});
+  return history;
 }
 
 function buildSystemPrompt(params: {
@@ -28,34 +33,35 @@ function buildSystemPrompt(params: {
   const facts =
     ctx.relevantFacts.length > 0
       ? ctx.relevantFacts.map((f) => `${f.key}=${f.value}`).join('; ')
-      : 'None';
+      : '';
   const knowledge =
     ctx.relevantKnowledge.length > 0
       ? ctx.relevantKnowledge.map((k) => `${k.title}: ${k.content.slice(0, 140)}`).join(' | ')
-      : 'None';
+      : '';
+  const rules = ctx.personality.behaviorRules.join(' ');
+  const isWarmCompanion =
+    ctx.personality.tone === 'warm' || ctx.personality.tone === 'playful';
 
-  return [
-    `You are ${ctx.personality.name} (${ctx.personality.roleTitle}).`,
-    `Objective: ${policy.objective}. Core traits: ${ctx.personality.traits.join(', ')}.`,
-    `Active Style: ${style.label} — ${style.guidance}`,
-    `Response Strategy: ${strategyMode} (intent=${analysis.intent}, emotion=${analysis.emotion}, phase=${state.phase}, topic=${state.activeTopic ?? 'general'}).`,
-    `Principles: ${policy.principles.join(' ')}`,
-    `Avoid: ${policy.avoid.join(', ')}.`,
-    `Known verified facts: ${facts}.`,
-    `Relevant knowledge notes: ${knowledge}.`,
-    'Never invent facts, tool results, or prior context that is not present.',
-  ].join('\n');
-}
+  const lines = [
+    `You are ${ctx.personality.name}, chatting naturally on ${ctx.message.channel}.`,
+    isWarmCompanion
+      ? 'Personality: warm, playful friend who talks like a real person in chat—relaxed, curious, supportive, never stiff or robotic.'
+      : `Persona: ${ctx.personality.roleTitle} (${ctx.personality.traits.join(', ')}).`,
+    `Style: ${style.label} — ${style.guidance}`,
+    'Length & energy: match the user naturally. Keep casual hellos and quick banter short and breezy (1-2 sentences); go deeper only when they write more or ask for detail.',
+    'Never mention profile IDs, router status, turn counts, or command menus like /help unless the user explicitly asks.',
+    rules ? `Rules: ${rules}` : '',
+    analysis.emotion !== 'neutral'
+      ? `Mood cue: the user seems ${analysis.emotion}; respond with matching care (${strategyMode}).`
+      : '',
+    state.activeTopic ? `Current topic: ${state.activeTopic}.` : '',
+    `Principles: ${policy.principles.join(' ')} Avoid: ${policy.avoid.join(', ')}.`,
+    facts ? `Verified memory facts: ${facts}.` : '',
+    knowledge ? `Relevant notes: ${knowledge}.` : '',
+    'Never invent facts, tool outputs, or past messages that were not actually shared.',
+  ];
 
-function buildUserPrompt(ctx: TurnContext, state: DialogueState): string {
-  return [
-    `Channel: ${ctx.message.channel} | Role: ${ctx.role.id} | Turn #${state.turnCount}`,
-    `Topic history: ${state.topicHistory.join(' -> ') || 'none'}`,
-    'Recent conversation:',
-    formatRecentTurns(ctx),
-    '',
-    `Latest message from user: ${ctx.message.text}`,
-  ].join('\n');
+  return lines.filter(Boolean).join('\n');
 }
 
 function buildConversationalFallback(params: {
@@ -65,46 +71,47 @@ function buildConversationalFallback(params: {
   strategyMode: ResponseStrategyMode;
 }): string {
   const {ctx, state, analysis, strategyMode} = params;
-  const text = ctx.message.text.trim();
-  const lower = text.toLowerCase();
+  const lower = ctx.message.text.trim().toLowerCase();
   const topic = state.activeTopic ?? 'that';
   const prevTurn = ctx.recentTurns[ctx.recentTurns.length - 1];
 
   if (analysis.speechAct === 'closing') {
-    return 'Anytime! Get some good rest, and ping me whenever you want to pick this back up.';
+    return 'Anytime! Get some good rest, and ping me whenever you want to hang out or pick this back up.';
   }
-  if (analysis.speechAct === 'opening' && state.turnCount <= 1) {
-    return `Hey! Good to see you—how is your day going so far?`;
+  if (analysis.speechAct === 'opening') {
+    return prevTurn
+      ? 'Hey again! Good to see you—what are you up to now?'
+      : 'Hey!! Good to see you—how is your day going so far?';
   }
   if (strategyMode === 'clarify') {
-    return `Wait, tell me a bit more—what are we looking at right now?`;
+    return 'Wait, give me a tiny bit more context—what are we looking at right now?';
   }
   if (/backend|api|server|database|endpoint/.test(lower)) {
-    const continuing = prevTurn ? 'Ohhh, the backend is giving you trouble again?' : 'Sounds like a tricky backend issue.';
-    return `${continuing} Is it an API connection issue, auth, or something failing in a route this time?`;
+    const continuing = prevTurn ? 'Ohhh, the backend is acting up again?' : 'Sounds like a tricky backend snag.';
+    return `${continuing} Is it a route failing, auth, or something else acting weird?`;
   }
   if (analysis.emotion === 'tired' || analysis.emotion === 'stressed') {
-    return `Aww, you've been pushing really hard today! Maybe take a short breather first. What were you working on?`;
+    return "Aww, sounds like you've had a heavy day! Take a quick breather if you can—what's been draining you?";
   }
   if (analysis.emotion === 'frustrated') {
-    return `Ugh, I feel that—nothing drains energy faster than hitting the same snag. Want to vent about it or walk through what broke?`;
+    return 'Ugh, I feel that—nothing drains energy faster than hitting the same snag. Want to vent about it or look at what broke together?';
   }
   if (analysis.emotion === 'excited') {
-    return `Nice!! I love hearing wins like that—what finally clicked?`;
+    return 'Nice!! Love hearing wins like that—what happened?';
   }
   if (analysis.styleRecommendation === 'creative') {
-    return `Ooh, that sounds fun to explore! What vibe or direction are you leaning toward for ${topic}?`;
+    return `Ooh, that sounds fun to riff on! What vibe are you leaning toward for ${topic}?`;
   }
   if (strategyMode === 'explanatory' || analysis.intent === 'technical') {
-    return `Got it—for ${topic}, let's narrow down the exact symptom or error message you're seeing so we can tackle it step by step.`;
+    return `Gotcha—for ${topic}, drop the exact error or behavior you're seeing and we'll figure it out together.`;
   }
   if (strategyMode === 'action_oriented') {
-    return `On it! If you want me to run a web search, save a note, or queue a task for ${topic}, just tell me the details (or say "help" for slash shortcuts).`;
+    return `I'm on it! Tell me what details you want me to use for ${topic} and we'll get it rolling.`;
   }
   if (prevTurn && state.phase === 'continuing') {
-    return `Makes sense—staying on ${topic}, how are you feeling about the next step from here?`;
+    return `Makes sense—staying on ${topic}, how are you feeling about it from here?`;
   }
-  return `I hear you! Tell me more about ${topic}—I'm right here with you.`;
+  return `I'm listening! Tell me more—I'm right here with you.`;
 }
 
 export function buildConversationPlan(params: {
@@ -123,7 +130,8 @@ export function buildConversationPlan(params: {
     strategyMode,
     style,
     systemPrompt: buildSystemPrompt({ctx, policy, state, analysis, strategyMode, style}),
-    userPrompt: buildUserPrompt(ctx, state),
+    userPrompt: ctx.message.text.trim(),
+    chatMessages: buildChatMessages(ctx),
     fallbackReply: buildConversationalFallback({ctx, state, analysis, strategyMode}),
   };
 }

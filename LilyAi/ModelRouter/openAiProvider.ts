@@ -73,8 +73,11 @@ export function createOpenAiCompatibleProvider(
     const plan = input.conversationPlan;
     const systemContent =
       plan?.systemPrompt ??
-      `You are ${input.context.personality.name}, a helpful assistant.`;
-    const userContent = plan?.userPrompt ?? input.context.message.text;
+      `You are ${input.context.personality.name}, a warm, playful friend chatting naturally.`;
+    const chatMessages =
+      plan?.chatMessages && plan.chatMessages.length > 0
+        ? plan.chatMessages
+        : [{role: 'user' as const, content: plan?.userPrompt ?? input.context.message.text}];
 
     const response = await fetch(endpoint.toString(), {
       method: 'POST',
@@ -86,9 +89,9 @@ export function createOpenAiCompatibleProvider(
         model: modelName,
         messages: [
           {role: 'system', content: systemContent},
-          {role: 'user', content: userContent},
+          ...chatMessages,
         ],
-        temperature: 0.7,
+        temperature: 0.75,
       }),
       signal: AbortSignal.timeout(timeoutMs),
     });

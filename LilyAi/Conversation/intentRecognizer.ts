@@ -39,16 +39,20 @@ function inferTopic(
   topicMatch: TopicMatch,
   state?: DialogueState,
 ): string {
-  const lower = text.toLowerCase();
+  const trimmed = text.trim();
+  const lower = trimmed.toLowerCase();
+  if (OPENING_PATTERN.test(trimmed) && trimmed.split(/\s+/).length <= 4) {
+    return 'general chat';
+  }
   if (/backend|api|server|endpoint|database/.test(lower)) return 'backend troubleshooting';
   if (/coding|code|typescript|bug|debug|compile/.test(lower)) return 'software development';
   if (/tired|exhausted|break|rest|burnout|long day/.test(lower)) return 'energy and rest';
   if (CREATIVE_PATTERN.test(lower)) return 'creative exploration';
   if (topicMatch.topic !== 'general') return topicMatch.topic;
-  if (state?.activeTopic && text.trim().split(/\s+/).length <= 8) {
+  if (state?.activeTopic && trimmed.split(/\s+/).length <= 8) {
     return state.activeTopic;
   }
-  const cleaned = text.replace(/[^\w\s]/g, ' ').trim().split(/\s+/).slice(0, 4).join(' ');
+  const cleaned = trimmed.replace(/[^\w\s]/g, ' ').trim().split(/\s+/).slice(0, 4).join(' ');
   return cleaned ? cleaned.toLowerCase() : 'general chat';
 }
 
@@ -59,6 +63,9 @@ function detectSpeechAct(
 ): SpeechAct {
   const trimmed = text.trim();
   if (CLOSING_PATTERN.test(trimmed)) return 'closing';
+  if (OPENING_PATTERN.test(trimmed) && trimmed.split(/\s+/).length <= 4) {
+    return 'opening';
+  }
   if (
     state &&
     state.topicHistory.includes(inferredTopic) &&
@@ -69,9 +76,6 @@ function detectSpeechAct(
   if (state?.lastFollowUpQuestion && !trimmed.endsWith('?') && state.turnCount > 0) {
     return 'answering_question';
   }
-  if (OPENING_PATTERN.test(trimmed) && trimmed.split(/\s+/).length <= 4) {
-    return 'opening';
-  }
   if (trimmed.endsWith('?') || /\b(how|what|why|can you|could you|help)\b/i.test(trimmed)) {
     return 'asking_help';
   }
@@ -81,9 +85,11 @@ function detectSpeechAct(
 function pickStyle(
   intent: ConversationIntent,
   emotion: EmotionSignal,
+  speechAct: SpeechAct,
   text: string,
   profileId: string,
 ): ConversationStyleId {
+  if (speechAct === 'opening') return 'casual';
   if (CREATIVE_PATTERN.test(text)) return 'creative';
   if (intent === 'emotional' || emotion === 'tired' || emotion === 'stressed') {
     return 'companion';
@@ -93,7 +99,7 @@ function pickStyle(
   }
   if (profileId === 'operator' && intent === 'task_request') return 'professional';
   if (profileId === 'researcher' && intent !== 'casual') return 'technical';
-  if (intent === 'task_request') return 'professional';
+  if (profileId !== 'lily' && intent === 'task_request') return 'professional';
   return 'casual';
 }
 
@@ -130,7 +136,7 @@ export function analyzeConversationInput(params: {
     confidence = 0.8;
   }
 
-  const styleRecommendation = pickStyle(intent, emotion, trimmed, profileId);
+  const styleRecommendation = pickStyle(intent, emotion, speechAct, trimmed, profileId);
   const shouldAskFollowUp =
     speechAct !== 'closing' &&
     (intent === 'emotional' || intent === 'ambiguous' || speechAct === 'sharing_experience');

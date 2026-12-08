@@ -85,6 +85,11 @@ export interface ConversationEvaluation {
   notes: string[];
 }
 
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 export interface ConversationPlan {
   analysis: IntentAnalysis;
   state: DialogueState;
@@ -92,5 +97,6 @@ export interface ConversationPlan {
   style: StyleProfile;
   systemPrompt: string;
   userPrompt: string;
+  chatMessages: ChatMessage[];
   fallbackReply: string;
 }

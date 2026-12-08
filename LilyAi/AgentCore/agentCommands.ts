@@ -3,7 +3,7 @@ import type {KnowledgeStore} from '../Knowledge/index.ts';
 import type {LearningStore} from '../Learning/index.ts';
 import type {MemoryStore} from '../Memory/index.ts';
 import type {PersonalityManager} from '../Personality/index.ts';
-import {buildGreetingPrompt, buildHelpPrompt} from '../Prompts/index.ts';
+import {buildHelpPrompt} from '../Prompts/index.ts';
 import {composeResponse} from '../Response/index.ts';
 import type {TaskManager} from '../Task/index.ts';
 import type {RouteResponse} from '../types.ts';
@@ -34,9 +34,6 @@ export function handleBuiltInAgentCommand(
   const trimmed = ctx.message.text.trim();
   const lower = trimmed.toLowerCase();
 
-  if (/^(hi|hello|hey)\b/.test(lower)) {
-    return composeResponse(ctx, {ok: true, body: buildGreetingPrompt(ctx)});
-  }
   if (lower === 'help' || lower === '/help') {
     return composeResponse(ctx, {ok: true, body: buildHelpPrompt(ctx)});
   }

@@ -1,8 +1,7 @@
 import type {TurnContext} from '../Context/index.ts';
 
 export function buildGreetingPrompt(ctx: TurnContext): string {
-  const {personality, role} = ctx;
-  return `${personality.greeting} Active profile: ${personality.id} (${personality.roleTitle}), Role: ${role.id}. Say "help" for commands.`;
+  return ctx.personality.greeting || "Hey! Good to see you—how's it going?";
 }
 
 export function buildHelpPrompt(ctx: TurnContext): string {

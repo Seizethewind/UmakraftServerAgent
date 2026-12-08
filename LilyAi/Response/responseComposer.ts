@@ -9,14 +9,8 @@ export interface ComposeOptions {
 }
 
 function applyPersonalityTone(ctx: TurnContext, body: string): string {
-  const {tone, signOff} = ctx.personality;
-  const preferredStyle = ctx.preferences.tone?.toLowerCase();
-  const effectiveTone = preferredStyle || tone;
+  const {signOff} = ctx.personality;
   let formatted = body.trim();
-
-  if (effectiveTone === 'technical') {
-    formatted = `[${ctx.personality.id}:${ctx.topic.topic}:${ctx.role.id}] ${formatted}`;
-  }
 
   if (signOff.trim()) {
     formatted = `${formatted}\n${signOff.trim()}`;

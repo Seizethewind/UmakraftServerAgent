@@ -14,6 +14,7 @@ export {
 export type {ConversationPolicyStore} from './policy.ts';
 export {buildConversationPlan} from './promptBuilder.ts';
 export type {
+  ChatMessage,
   ConversationEvaluation,
   ConversationIntent,
   ConversationPlan,

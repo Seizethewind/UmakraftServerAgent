@@ -62,13 +62,19 @@ export function createGeminiProvider(
     const plan = input.conversationPlan;
     const systemContent =
       plan?.systemPrompt ??
-      `You are ${input.context.personality.name}, a helpful assistant.`;
-    const userContent = plan?.userPrompt ?? input.context.message.text;
+      `You are ${input.context.personality.name}, a warm, playful friend chatting naturally.`;
+    const contents =
+      plan?.chatMessages && plan.chatMessages.length > 0
+        ? plan.chatMessages.map((m) => ({
+            role: m.role === 'assistant' ? 'model' : 'user',
+            parts: [{text: m.content}],
+          }))
+        : plan?.userPrompt ?? input.context.message.text;
 
     const ai = getClient(apiKey);
     const response = await ai.models.generateContent({
       model: modelName,
-      contents: userContent,
+      contents,
       config: {
         systemInstruction: systemContent,
       },
