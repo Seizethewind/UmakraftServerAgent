@@ -9,7 +9,7 @@
     "build": "vite build && tsc --noEmit",
     "build:render": "vite build && tsc --noEmit",
     "build:cloudflare": "vite build",
-    "deploy:cloudflare": "npm run build:cloudflare && npx wrangler pages deploy dist",
+    "deploy:cloudflare": "npm run build:cloudflare && npx wrangler deploy",
     "deploy:keepalive": "npx wrangler deploy --config wrangler.keepalive.toml",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",

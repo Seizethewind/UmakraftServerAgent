@@ -1,6 +1,15 @@
 name = "umakraft-server"
+main = "workers/edgeGateway.ts"
 compatibility_date = "2025-12-01"
-pages_build_output_dir = "dist"
 
-# Cloudflare Pages build command: npm run build:cloudflare
-# Bulk-import RENDER_BACKEND_URL using .env.cloudflare.example
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api", "/api/*"]
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+# Set RENDER_BACKEND_URL in Cloudflare Worker -> Settings -> Variables & Secrets
+# using .env.cloudflare.example

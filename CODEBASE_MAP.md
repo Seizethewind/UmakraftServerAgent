@@ -28,19 +28,20 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `drizzle.config.ts`: Drizzle Kit PostgreSQL migration configuration targeting `LilyAi/Database/schema.ts`.
 - `Dockerfile` / `.dockerignore`: Optional Node 22 Alpine container build and ignore rules.
 - `render.yaml`: Render Blueprint declaring the Node web service (`build:render` / `npm start`), `/api/health` readiness check, and pre-populated active-stack env vars.
-- `wrangler.toml`: Cloudflare Pages configuration (`dist` output and `npm run build:cloudflare` notes).
-- `wrangler.keepalive.toml`: Cloudflare Cron Worker configuration running every 5 minutes (`*/5 * * * *`) to keep Render awake.
-- `public/_headers`: Cloudflare Pages cache headers for immutable static assets and uncached `/index.html` and `/api/*` routes.
+- `wrangler.toml`: Unified Cloudflare Worker configuration serving `./dist` SPA assets, proxying `/api/*`, and running the `*/5 * * * *` keep-alive cron.
+- `wrangler.keepalive.toml`: Standalone Cloudflare Cron Worker configuration if deploying keep-alive separately.
+- `public/_headers`: Cache headers for immutable static assets and uncached `/index.html` and `/api/*` routes.
 - `.env.example` / `.env.render.example` / `.env.cloudflare.example`: Active-stack environment variable templates ready for bulk dashboard import without typing variable names.
-- `DEPLOYMENT.md`: Copy-ready Render, Cloudflare Pages, and Keep-Alive Worker deployment commands.
+- `DEPLOYMENT.md`: Copy-ready Render and Cloudflare deployment commands.
 - `CODEBASE_MAP.md`: This architectural map.
 
-### `functions/api/` (Cloudflare Pages Edge Proxy)
-- `functions/api/[[path]].ts`: Catch-all Cloudflare Pages Function forwarding `/api/*` requests to `RENDER_BACKEND_URL` with `Cache-Control: no-store`.
+### `functions/api/` (Shared API Proxy Handler)
+- `functions/api/[[path]].ts`: Shared `/api/*` proxy handler (`proxyApiRequest` + `onRequest`) forwarding requests to `RENDER_BACKEND_URL` with `Cache-Control: no-store`.
 - `functions/api/proxyHelper.ts`: Strict HTTPS/localhost origin validator, `/api/*` path guard, and hop-by-hop header filter for the Cloudflare proxy.
 
-### `workers/` (Cloudflare Scheduled Keep-Alive)
-- `workers/keepalive.ts`: Cloudflare Cron Worker pinging `${RENDER_BACKEND_URL}/api/health` every 5 minutes (`scheduled`) and exposing an on-demand JSON health check (`fetch`).
+### `workers/` (Cloudflare Edge Gateway & Scheduled Keep-Alive)
+- `workers/edgeGateway.ts`: Unified Cloudflare Worker entry serving static assets (`ASSETS`), forwarding `/api/*` to Render, and running the 5-minute keep-alive cron.
+- `workers/keepalive.ts`: Cloudflare Cron Worker helper pinging `${RENDER_BACKEND_URL}/api/health` every 5 minutes (`scheduled`) and exposing an on-demand JSON health check (`fetch`).
 
 ### `Frontend/` (Web Server & React Entry)
 - `Frontend/Webserverstart.ts`: Exports `startWebServer()` running Express on port 3000 (`trust proxy`, CORS allowlist, `/api/*` 404 guard), hydrating Neon persistence, starting Telegram webhook/polling and Discord Gateway, and serving `/api/*` alongside Vite/static serving.

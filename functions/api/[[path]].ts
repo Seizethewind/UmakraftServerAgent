@@ -23,8 +23,10 @@ function jsonError(status: number, error: string): Response {
   });
 }
 
-export async function onRequest(context: PagesFunctionContext): Promise<Response> {
-  const {request, env} = context;
+export async function proxyApiRequest(
+  request: Request,
+  env: ProxyEnv,
+): Promise<Response> {
   const backendOrigin = resolveBackendOrigin(env.RENDER_BACKEND_URL);
   if (!backendOrigin) {
     return jsonError(
@@ -66,4 +68,8 @@ export async function onRequest(context: PagesFunctionContext): Promise<Response
       err instanceof Error ? err.message : 'Unable to reach Render backend.';
     return jsonError(502, `Backend proxy error: ${message}`);
   }
+}
+
+export async function onRequest(context: PagesFunctionContext): Promise<Response> {
+  return proxyApiRequest(context.request, context.env);
 }

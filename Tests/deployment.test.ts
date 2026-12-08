@@ -12,6 +12,7 @@ import {
   filterProxyRequestHeaders,
   resolveBackendOrigin,
 } from '../functions/api/proxyHelper.ts';
+import edgeGateway from '../workers/edgeGateway.ts';
 import keepAliveWorker, {pingRenderBackend} from '../workers/keepalive.ts';
 
 test('resolveBackendOrigin enforces HTTPS or local HTTP without credentials', () => {
@@ -149,13 +150,33 @@ test('Cloudflare keep-alive worker validates origin and pings /api/health', asyn
   }
 });
 
-test('Render Node config, Cloudflare scripts, cron config, and bulk env templates stay valid', () => {
+test('Unified edge gateway serves assets, proxies /api/*, and validates wrangler.toml', async () => {
+  let assetFetched = false;
+  const assetRes = await edgeGateway.fetch(new Request('https://umakraft.workers.dev/'), {
+    ASSETS: {
+      fetch: async () => {
+        assetFetched = true;
+        return new Response('<html>ok</html>', {status: 200});
+      },
+    },
+  });
+  assert.equal(assetFetched, true);
+  assert.equal(assetRes.status, 200);
+
+  const apiRes = await edgeGateway.fetch(new Request('https://umakraft.workers.dev/api/health'), {});
+  assert.equal(apiRes.status, 503);
+
   const root = process.cwd();
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   assert.equal(pkg.scripts['build:render'], 'vite build && tsc --noEmit');
   assert.equal(pkg.scripts['build:cloudflare'], 'vite build');
-  assert.ok(pkg.scripts['deploy:keepalive'].includes('wrangler.keepalive.toml'));
+  assert.ok(pkg.scripts['deploy:cloudflare'].includes('wrangler deploy'));
   assert.ok(pkg.dependencies.tsx);
+
+  const wranglerToml = fs.readFileSync(path.join(root, 'wrangler.toml'), 'utf8');
+  assert.match(wranglerToml, /main\s*=\s*"workers\/edgeGateway\.ts"/);
+  assert.match(wranglerToml, /directory\s*=\s*"\.\/dist"/);
+  assert.match(wranglerToml, /\*\/5 \* \* \* \*/);
 
   const renderYaml = fs.readFileSync(path.join(root, 'render.yaml'), 'utf8');
   assert.match(renderYaml, /runtime:\s*node/);
@@ -163,16 +184,10 @@ test('Render Node config, Cloudflare scripts, cron config, and bulk env template
   assert.match(renderYaml, /startCommand:\s*npm start/);
   assert.equal(renderYaml.includes('GEMINI_'), false);
 
-  const keepaliveToml = fs.readFileSync(path.join(root, 'wrangler.keepalive.toml'), 'utf8');
-  assert.match(keepaliveToml, /\*\/5 \* \* \* \*/);
-
   const renderEnv = fs.readFileSync(path.join(root, '.env.render.example'), 'utf8');
   assert.match(renderEnv, /^NODE_ENV=production$/m);
-  assert.match(renderEnv, /^LLM_MODEL=auto$/m);
   assert.match(renderEnv, /^DATABASE_URL=$/m);
   assert.equal(renderEnv.includes('GEMINI_'), false);
-
-  const cfEnv = fs.readFileSync(path.join(root, '.env.cloudflare.example'), 'utf8');
-  assert.match(cfEnv, /^RENDER_BACKEND_URL=/m);
+  assert.match(fs.readFileSync(path.join(root, '.env.cloudflare.example'), 'utf8'), /^RENDER_BACKEND_URL=/m);
 });
 

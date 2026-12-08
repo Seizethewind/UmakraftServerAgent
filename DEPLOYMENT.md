@@ -2,24 +2,22 @@
 
 ## 1. Render Backend (Node Runtime)
 
-Deploy either directly via **Blueprint (`render.yaml`)** or as a **Node Web Service**:
+Deploy either via **Blueprint (`render.yaml`)** or as a **Node Web Service**:
 
 - **Build Command**: `npm install --include=dev && npm run build:render`
 - **Start Command**: `npm start`
 - **Health Check Path**: `/api/health`
-- **Bulk Environment Import**: Open Render **Environment -> Add from .env** and paste `.env.render.example`, then fill your values (or use `render.yaml` Blueprint where defaults and `LILYAI_CRYPTO_KEY` / `TELEGRAM_WEBHOOK_SECRET` are auto-generated).
+- **Bulk Environment Import**: Paste `.env.render.example` into Render **Environment -> Add from .env** and fill your values.
 
-## 2. Cloudflare Pages (Frontend + `/api/*` Proxy)
+## 2. Cloudflare Worker (Static UI + `/api/*` Proxy + 5-Min Keep-Alive)
 
-- **Build Command**: `npm run build:cloudflare`
-- **Build Output Directory**: `dist`
-- **Bulk Environment Import**: In Cloudflare Pages **Settings -> Environment Variables**, bulk-import `.env.cloudflare.example` and set `RENDER_BACKEND_URL` to your live `https://...onrender.com` URL.
-- **CLI Deploy**: `npm run deploy:cloudflare`
+Everything on Cloudflare now deploys as **one unified Worker** using `wrangler.toml`:
 
-## 3. Cloudflare Keep-Alive Worker (5-Minute Ping)
+- **Build Command**: `npm run build:cloudflare` (or `bun run build`)
+- **Deploy Command**: `npx wrangler deploy` (already Cloudflare Workers Builds default!)
+- **Environment Variable**: In Worker **Settings -> Variables & Secrets**, add only:
+  ```env
+  RENDER_BACKEND_URL=https://your-app.onrender.com
+  ```
 
-Keeps the Render service awake automatically via cron (`*/5 * * * *`) against `/api/health`:
-
-1. Deploy the worker: `npm run deploy:keepalive`
-2. Set `RENDER_BACKEND_URL` on the `umakraft-keepalive` Worker (Dashboard **Variables & Secrets** or `npx wrangler secret put RENDER_BACKEND_URL --config wrangler.keepalive.toml`).
-3. Visit the Worker URL anytime to verify live `/api/health` reachability and latency.
+This single Cloudflare Worker serves `dist/`, proxies `/api/*` to Render, and runs the `*/5 * * * *` cron trigger pinging `/api/health` to keep Render awake.
