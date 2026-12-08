@@ -80,11 +80,18 @@ export interface McpEndpointResponse {
   data: unknown;
 }
 
+export interface McpStorageCallbacks {
+  onUpsert?: (server: McpServerConfig) => void;
+  onDelete?: (serverId: string) => void;
+}
+
 export interface McpBridgeOptions {
   persistDir?: string;
+  storage?: McpStorageCallbacks;
 }
 
 export interface McpBridge {
+  hydrateServers: (servers: ReadonlyArray<McpServerConfig>) => void;
   registerServer: (config: McpServerConfig) => McpMaskedServerView;
   updateServer: (
     serverId: string,

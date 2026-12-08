@@ -2,6 +2,11 @@ export {createDiscordAdapter} from './adapter.ts';
 export {createDiscordApi, type DiscordApi} from './api.ts';
 export {createChannelsApi, type DiscordChannelsApi} from './channelsApi.ts';
 export {createCommandsApi, type DiscordCommandsApi} from './commandsApi.ts';
+export {
+  createDiscordGateway,
+  type DiscordGateway,
+  type DiscordGatewayStatus,
+} from './gateway.ts';
 export {createGuildsApi, type DiscordGuildsApi} from './guildsApi.ts';
 export {createDiscordExpressRouter} from './httpRouter.ts';
 export {createDiscordCapabilityHandler} from './lilyAiCapability.ts';

@@ -20,25 +20,61 @@ This document reflects the actual structure, file responsibilities, and dependen
 ## Directory & File Inventory
 
 ### Root
-- `package.json`: Project metadata, `dev`/`start` scripts launching `Frontend/Webserverstart.ts`, and `vite build && tsc --noEmit` build verification.
+- `package.json`: Project metadata, `dev`/`start` scripts launching `Frontend/Webserverstart.ts`, `build:render`, `build:cloudflare`, `deploy:cloudflare`, `deploy:keepalive`, `test`, and `tsx` runtime support.
 - `tsconfig.json`: TypeScript compiler settings (`ES2022`, `bundler` resolution, `noEmit: true`).
 - `metadata.json`: AI Studio application metadata (`LilyAi Router`).
 - `index.html`: HTML shell loading typography and `/Frontend/main.tsx`.
 - `vite.config.ts`: Vite + React + Tailwind configuration.
-- `.env.example`: Environment variable template.
-- `README.md`: Repository entry overview.
+- `drizzle.config.ts`: Drizzle Kit PostgreSQL migration configuration targeting `LilyAi/Database/schema.ts`.
+- `Dockerfile` / `.dockerignore`: Optional Node 22 Alpine container build and ignore rules.
+- `render.yaml`: Render Blueprint declaring the Node web service (`build:render` / `npm start`), `/api/health` readiness check, and pre-populated active-stack env vars.
+- `wrangler.toml`: Cloudflare Pages configuration (`dist` output and `npm run build:cloudflare` notes).
+- `wrangler.keepalive.toml`: Cloudflare Cron Worker configuration running every 5 minutes (`*/5 * * * *`) to keep Render awake.
+- `public/_headers`: Cloudflare Pages cache headers for immutable static assets and uncached `/index.html` and `/api/*` routes.
+- `.env.example` / `.env.render.example` / `.env.cloudflare.example`: Active-stack environment variable templates ready for bulk dashboard import without typing variable names.
+- `DEPLOYMENT.md`: Copy-ready Render, Cloudflare Pages, and Keep-Alive Worker deployment commands.
 - `CODEBASE_MAP.md`: This architectural map.
 
+### `functions/api/` (Cloudflare Pages Edge Proxy)
+- `functions/api/[[path]].ts`: Catch-all Cloudflare Pages Function forwarding `/api/*` requests to `RENDER_BACKEND_URL` with `Cache-Control: no-store`.
+- `functions/api/proxyHelper.ts`: Strict HTTPS/localhost origin validator, `/api/*` path guard, and hop-by-hop header filter for the Cloudflare proxy.
+
+### `workers/` (Cloudflare Scheduled Keep-Alive)
+- `workers/keepalive.ts`: Cloudflare Cron Worker pinging `${RENDER_BACKEND_URL}/api/health` every 5 minutes (`scheduled`) and exposing an on-demand JSON health check (`fetch`).
+
 ### `Frontend/` (Web Server & React Entry)
-- `Frontend/Webserverstart.ts`: Exports `startWebServer()` running Express on port 3000 with `/api/health`, mounted `/api/discord/*`, `/api/telegram/*`, `/api/tools/*`, `/api/mcp/*`, and `/api/lilyai/*` routes, and Vite dev/static serving.
+- `Frontend/Webserverstart.ts`: Exports `startWebServer()` running Express on port 3000 (`trust proxy`, CORS allowlist, `/api/*` 404 guard), hydrating Neon persistence, starting Telegram webhook/polling and Discord Gateway, and serving `/api/*` alongside Vite/static serving.
+- `Frontend/deploymentRuntime.ts`: Production CORS middleware, Telegram webhook vs polling mode resolution, and graceful `SIGINT`/`SIGTERM` HTTP/channel shutdown.
 - `Frontend/main.tsx`: React root mount entry importing `App.tsx` and `styles.css`.
-- `Frontend/App.tsx`: Developer workspace UI verifying `/api/health`, hosting the LilyAi Conversation Console, and displaying connected domains.
-- `Frontend/components/ConversationConsole.tsx`: Multi-channel conversation tester with profile switching, starter prompts, and message composer.
-- `Frontend/components/TurnMessageItem.tsx`: Individual conversation turn display with helpful/needs-work feedback actions.
+- `Frontend/App.tsx`: Dark slate **Umakraft Server** workspace shell routing Boot Splash, Launcher Home, Live Monitor, WebChat, Configured Systems (`Config`), and `Settings`.
+- `Frontend/components/AppIcons.tsx`: Custom SVG glyphs for `WebChat` (cloud with message inside), `Config` (crossed wrenches), `Discord`, `Telegram`, and `UmakraftEmblemIcon`.
+- `Frontend/components/BootSplash.tsx`: Brief dark slate startup splash displaying `Umakraft Server` while initial system probes run.
+- `Frontend/components/TopGearBar.tsx`: Top-left Gear menu bar listing `Home`, `Live Monitor`, `WebChat`, `Config`, and `Settings` (icon + function name) plus live probe refresh.
+- `Frontend/components/LauncherHome.tsx`: Huge `Umakraft Server` display title with `WebChat`, `Config`, and `Settings` squircle app-icon tiles plus bottom `LilyAi` trigger opening `LiveMonitorView`.
+- `Frontend/components/LiveMonitorView.tsx`: Dedicated dark-slate Live Monitor page displaying real-time working/ready status, token speed, `Lifetime`/`Today`/`Week`/`Month`/`Year` cards, and usage chart.
+- `Frontend/components/MonitorSummaryCard.tsx`: Reusable time-window token summary card (`Read by model`, `Written by model`, call count) rendered in `LiveMonitorView`.
+- `Frontend/components/MonitorUsageChart.tsx`: Stacked read/written token bar chart with `Day`, `Week`, `Month`, and `Year` timeframe controls.
+- `Frontend/components/ConfiguredSystemsView.tsx`: Live `Discord`, `Telegram`, `Umakraft MCP`, `Neon DB`, `Model AI`, and `Inspector` tiles with connection state and selection grid.
+- `Frontend/components/ConfiguredSystemDetail.tsx`: Selected integration detail panel with latency, Discord Gateway & Telegram polling toggles, one-tap MCP Sync, and embedded `DialogueInspector`.
+- `Frontend/components/SettingsView.tsx`: Icon-first Settings view with `Neon DB`, `Backup`, `Search`, and `Health` tiles switching active control panels below.
+- `Frontend/components/NeonDbPanel.tsx`: Neon Postgres & `pgvector` status, live embedding test trigger, compact 10-cell store metric grid, and backup export action.
+- `Frontend/components/BackupPanel.tsx`: Active persistence driver, Neon sync / session export timestamps, and JSON snapshot export action.
+- `Frontend/components/HealthTilePanel.tsx`: Web Server `/api/health` diagnostics, runtime mode, and live probe trigger.
+- `Frontend/components/ConversationConsole.tsx`: Pure dark slate WebChat console with icon-and-name Role selector (`Lily`, `Researcher`, `Operator`), Reset action, icon-only empty state, and message composer.
+- `Frontend/components/TurnMessageItem.tsx`: Clean directional user and assistant WebChat message bubbles without metadata or feedback buttons.
 - `Frontend/components/DialogueInspector.tsx`: Live Dialogue State, six-point turn evaluation, and active model provider panel.
-- `Frontend/hooks/useConversationSession.ts`: Client state hook managing `/api/lilyai/*` chat turns, profiles, feedback, and session resets.
+- `Frontend/components/HybridSearchPanel.tsx`: Live router embedding model probe (`Test Embedding`) and interactive semantic (`pgvector`) + full-text (`tsvector`) recall search tester.
+- `Frontend/hooks/useSystemProbe.ts`: Client hook fetching `/api/health`, `/api/env/probe`, `/api/lilyai/persistence/status`, Telegram polling, Discord Gateway, and MCP sync actions.
+- `Frontend/hooks/useLiveMonitor.ts`: Client hook polling `/api/lilyai/monitor/live` every 2 seconds while Live Monitor is active.
+- `Frontend/hooks/buildSystemTiles.ts`: Pure mapper converting backend probe and persistence snapshots into Configured System tiles.
+- `Frontend/hooks/buildSettingsTiles.ts`: Pure mapper converting persistence, embedding probe, and health snapshots into Settings tiles.
+- `Frontend/hooks/useConversationSession.ts`: Client state hook hydrating recent 50 WebChat turns from Neon/local fallback and managing direct turns, roles, and resets.
+- `Frontend/hooks/usePersistenceConsole.ts`: Client state hook polling `/api/lilyai/persistence/*` status, live embedding probe, hybrid search, and snapshot downloads.
+- `Frontend/types/system.ts`: Shared TypeScript contracts for app views, environment probes, health snapshots, and configured system tiles.
+- `Frontend/types/monitor.ts`: Shared TypeScript contracts for live monitor state, window totals, and usage chart series.
 - `Frontend/types/conversation.ts`: Shared frontend TypeScript contracts for conversation traces and model providers.
-- `Frontend/styles.css`: Tailwind CSS v4 imports and typography theme tokens.
+- `Frontend/types/persistence.ts`: Shared frontend TypeScript contracts for persistence telemetry and hybrid search results.
+- `Frontend/styles.css`: Tailwind CSS v4 imports, dark slate base canvas (`#0b1120`), typography theme tokens, and reduced-motion rules.
 - `Frontend/README.md`: Domain documentation for `Frontend`.
 
 ### `LilyAi/` (Modular Assistant Core, Central Router & Orchestrator)
@@ -57,7 +93,24 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `LilyAi/Conversation/feedbackEvaluator.ts`: `evaluateConversationTurn()` running six-point conversational quality checks.
 - `LilyAi/Conversation/conversationEngine.ts`: `createConversationEngine()` standalone dialogue management coordinator.
 - `LilyAi/Conversation/index.ts`: Public barrel exports for `LilyAi/Conversation`.
-- `LilyAi/Knowledge/knowledgeStore.ts`: `createKnowledgeStore()` document notes store with keyword search and optional JSON persistence.
+- `LilyAi/Database/schema.ts`: Drizzle ORM PostgreSQL schema with `pgvector(1536)` columns across all persisted LilyAi and MCP tables.
+- `LilyAi/Database/neonClient.ts`: `@neondatabase/serverless` HTTP client and idempotent schema/`pgvector`/GIN index bootstrapper.
+- `LilyAi/Database/secretCipher.ts`: AES-256-GCM encryption/decryption helper for MCP server auth payloads at rest.
+- `LilyAi/Database/embeddingService.ts`: OpenAI-compatible router `/embeddings` provider and live `probeEmbeddingStatus()` diagnostic (with optional Gemini fallback) feeding semantic vector recall.
+- `LilyAi/Database/vectorMath.ts`: 1536-dimension vector fitting, L2 normalization, and pgvector literal serialization helpers.
+- `LilyAi/Database/neonMemoryRepo.ts`: Neon repository for unbounded `memory_turns`, `memory_facts`, and hybrid fact search.
+- `LilyAi/Database/neonKnowledgeRepo.ts`: Neon repository for `knowledge_entries` and hybrid `pgvector` + `tsvector` RAG search.
+- `LilyAi/Database/neonLearningRepo.ts`: Neon repository for preferences, feedback, and unbounded conversation evaluations.
+- `LilyAi/Database/neonConfigRepos.ts`: Neon repositories for dialogue states, tasks, personality profiles, system settings, and encrypted MCP servers.
+- `LilyAi/Database/neonHydration.ts`: Bulk Neon table counter and startup state loader.
+- `LilyAi/Database/persistenceGateway.ts`: `PersistenceTracker` coordinating Neon connection, fallback mode, status counts, hybrid search, and snapshot generation.
+- `LilyAi/Database/lilyHydrationWire.ts`: Store mutation hooks and startup hydration wiring (`hydrateLilyFromNeon()`).
+- `LilyAi/Database/snapshotReaders.ts`: Local fallback count, search, and snapshot reader builder.
+- `LilyAi/Database/hybridRecall.ts`: `buildAgentHybridRecall()` injecting Neon hybrid RAG into `AgentCore`.
+- `LilyAi/Database/usageAnalytics.ts`: Time-window (`Lifetime`, `Today`, `Week`, `Month`, `Year`) and bucketed chart aggregator plus JSON/memory `UsageLogStore`.
+- `LilyAi/Database/neonUsageRepo.ts`: Neon repository persisting and loading `model_usage_logs`.
+- `LilyAi/Database/index.ts`: Public barrel exports for `LilyAi/Database`.
+- `LilyAi/Knowledge/knowledgeStore.ts`: `createKnowledgeStore()` document notes store with keyword search, Neon hooks, and JSON fallback.
 - `LilyAi/Learning/learningStore.ts`: `createLearningStore()` user preferences, feedback log, and conversation evaluations with optional JSON persistence.
 - `LilyAi/Memory/jsonPersistence.ts`: Path-confined JSON persistence helper shared across Memory, Task, Personality, Knowledge, Learning, and Conversation.
 - `LilyAi/Memory/memoryStore.ts`: `createMemoryStore()` managing conversation turns and named facts.
@@ -75,9 +128,10 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `LilyAi/httpStateRoutes.ts`: Express routes for `/memory`, `/tasks`, and `/personality`.
 - `LilyAi/httpAssistantRoutes.ts`: Express routes for `/profiles`, `/personality/profile`, `/knowledge`, `/learning`, `/models`, `/behavior`, and `/confirm`.
 - `LilyAi/httpConversationRoutes.ts`: Express routes for `/conversation`, `/conversation/policy`, `/conversation/state/:conversationId`, and `/models/active`.
+- `LilyAi/httpPersistenceRoutes.ts`: Express routes for `/monitor/live`, `/persistence/status`, `/persistence/probe-embedding`, `/persistence/search`, `/persistence/turns`, `/persistence/evaluations`, and `/persistence/snapshot`.
 - `LilyAi/httpRouter.ts`: `createLilyAiExpressRouter()` exposing `/api/lilyai/*` endpoints.
 - `LilyAi/mcpToolRoutes.ts`: Registers `/search`, `/research`, `/ask`, `/uma`, `/tool`, `/mcp-sync` routes and read/write MCP tool role gating.
-- `LilyAi/orchestrator.ts`: `createLilyAiSystem()` wiring all 15 LilyAi subsystems, auto MCP sync, and `Discord`, `Telegram`, `Tools`, and `Mcp`.
+- `LilyAi/orchestrator.ts`: `createLilyAiSystem()` wiring all LilyAi subsystems, Neon persistence, auto MCP sync, and `Discord`, `Telegram`, `Tools`, and `Mcp`.
 - `LilyAi/index.ts`: Public barrel exports for `LilyAi`.
 - `LilyAi/README.md`: Domain documentation for `LilyAi`.
 - `LilyAi/REFERENCE.md`: AI Assistant Framework architecture reference mapping blueprint pillars to current and planned modules.
@@ -98,10 +152,20 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `Discord/routesMessages.ts`: Express routes for messages, pins, and reactions.
 - `Discord/routesCommands.ts`: Express routes for slash commands and interaction callbacks.
 - `Discord/routesGuildsMod.ts`: Express routes for guilds, members, roles, webhooks, and moderation.
-- `Discord/httpRouter.ts`: `createDiscordExpressRouter()` mounting all `/api/discord/*` routes.
+- `Discord/gatewayHelpers.ts`: Discord Gateway v10 payload contracts and DM/mention/`!lily` inbound filter.
+- `Discord/gateway.ts`: Native Node WebSocket Discord Gateway v10 listener with heartbeat, resume, and privileged-intent fallback.
+- `Discord/routesGateway.ts`: Express routes for `/gateway/start`, `/gateway/stop`, and `/gateway/status`.
+- `Discord/httpRouter.ts`: `createDiscordExpressRouter()` mounting all `/api/discord/*` REST and Gateway routes.
 - `Discord/lilyAiCapability.ts`: `createDiscordCapabilityHandler()` mapping `LilyAi` invocations to `DiscordApi`.
 - `Discord/index.ts`: Public barrel exports for `Discord`.
 - `Discord/README.md`: Domain documentation for `Discord`.
+
+### `Tests/` (Automated Verification Suite)
+- `Tests/routerEmbeddings.test.ts`: Unit tests for router `/embeddings` resolution, 1536-dimension normalization, 400 retry logic, and `probeEmbeddingStatus()`.
+- `Tests/discordGateway.test.ts`: Unit tests for Discord Gateway inbound DM, mention, prefix, and loop suppression.
+- `Tests/lilyAiRuntime.test.ts`: Integration tests for LilyAi command routing, dialogue turns, role switching, and persistence snapshots.
+- `Tests/deployment.test.ts`: Unit tests for Cloudflare `/api/*` proxy, 5-minute keep-alive worker, Render Node config, CORS allowlists, Telegram webhook/polling mode, and bulk env templates.
+- `Tests/liveMonitor.test.ts`: Unit tests for `aggregateUsageRows()` time-window aggregation and `ModelRouter` token/latency telemetry.
 
 ### `Telegram/` (Telegram Adapter, Full Bot API & Mobile Control)
 - `Telegram/types.ts`: Telegram configuration, update/outbound payload, and adapter contracts.

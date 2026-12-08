@@ -1,6 +1,7 @@
 import type {TurnContext} from '../Context/index.ts';
 import {
   createDialogueStateManager,
+  type DialogueStateHooks,
   type DialogueStateManager,
 } from './dialogueState.ts';
 import {evaluateConversationTurn} from './feedbackEvaluator.ts';
@@ -19,9 +20,12 @@ import type {
 
 export interface ConversationEngineOptions {
   persistDir?: string;
+  stateHooks?: DialogueStateHooks;
+  onPolicyUpdate?: (policy: ConversationPolicy) => void;
 }
 
 export interface ConversationEngine {
+  hydrate: (data: {states?: DialogueState[]; policy?: ConversationPolicy}) => void;
   planTurn: (ctx: TurnContext) => ConversationPlan;
   completeTurn: (
     ctx: TurnContext,
@@ -38,8 +42,14 @@ export interface ConversationEngine {
 export function createConversationEngine(
   options: ConversationEngineOptions = {},
 ): ConversationEngine {
-  const policyStore: ConversationPolicyStore = createConversationPolicyStore(options);
-  const stateManager: DialogueStateManager = createDialogueStateManager(options);
+  const policyStore: ConversationPolicyStore = createConversationPolicyStore({
+    persistDir: options.persistDir,
+    onUpdate: options.onPolicyUpdate,
+  });
+  const stateManager: DialogueStateManager = createDialogueStateManager({
+    persistDir: options.persistDir,
+    hooks: options.stateHooks,
+  });
 
   function planTurn(ctx: TurnContext): ConversationPlan {
     const existingState = stateManager.getState(ctx.message.conversationId);
@@ -72,6 +82,10 @@ export function createConversationEngine(
   }
 
   return {
+    hydrate: (data) => {
+      if (data.states) stateManager.hydrate(data.states);
+      if (data.policy) policyStore.hydrate(data.policy);
+    },
     planTurn,
     completeTurn,
     getState: stateManager.getState,

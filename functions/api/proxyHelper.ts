@@ -1,0 +1,67 @@
+const STRIPPED_HEADERS = new Set([
+  'host',
+  'connection',
+  'keep-alive',
+  'transfer-encoding',
+  'upgrade',
+  'proxy-connection',
+  'te',
+  'trailers',
+  'cf-connecting-ip',
+  'cf-ipcountry',
+  'cf-ray',
+  'cf-visitor',
+]);
+
+export function resolveBackendOrigin(rawUrl: string | undefined): string | null {
+  const trimmed = (rawUrl ?? '').trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.username || parsed.password) return null;
+    const isLocalHttp =
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+    if (parsed.protocol !== 'https:' && !isLocalHttp) {
+      return null;
+    }
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+export function buildUpstreamApiUrl(
+  backendOrigin: string,
+  incomingRequestUrl: string,
+): string | null {
+  try {
+    const incoming = new URL(incomingRequestUrl);
+    if (incoming.pathname !== '/api' && !incoming.pathname.startsWith('/api/')) {
+      return null;
+    }
+    return `${backendOrigin}${incoming.pathname}${incoming.search}`;
+  } catch {
+    return null;
+  }
+}
+
+export function filterProxyRequestHeaders(
+  sourceHeaders: Headers,
+  incomingRequestUrl: string,
+): Headers {
+  const out = new Headers();
+  sourceHeaders.forEach((value, key) => {
+    if (!STRIPPED_HEADERS.has(key.toLowerCase())) {
+      out.set(key, value);
+    }
+  });
+  try {
+    const incoming = new URL(incomingRequestUrl);
+    out.set('x-forwarded-host', incoming.host);
+    out.set('x-forwarded-proto', incoming.protocol.replace(':', ''));
+  } catch {
+    // Keep forwarded headers clean if URL parsing fails
+  }
+  return out;
+}

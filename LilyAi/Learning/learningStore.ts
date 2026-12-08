@@ -50,11 +50,20 @@ interface PersistedLearningState {
   evaluations?: ConversationEvalRecord[];
 }
 
+export interface LearningStoreHooks {
+  onSetPreference?: (key: string, value: string) => void;
+  onRemovePreference?: (key: string) => void;
+  onRecordFeedback?: (entry: FeedbackEntry) => void;
+  onRecordEvaluation?: (record: ConversationEvalRecord) => void;
+}
+
 export interface LearningStoreOptions {
   persistDir?: string;
+  hooks?: LearningStoreHooks;
 }
 
 export interface LearningStore {
+  hydrate: (data: Partial<PersistedLearningState>) => void;
   setPreference: (key: string, value: string) => {key: string; value: string};
   getPreference: (key: string) => string | undefined;
   getAllPreferences: () => Record<string, string>;
@@ -95,12 +104,21 @@ export function createLearningStore(
 
   const flush = () => store?.save(state);
 
+  function hydrate(data: Partial<PersistedLearningState>): void {
+    state.preferences = {...(data.preferences ?? {})};
+    state.feedback = [...(data.feedback ?? [])];
+    state.evaluations = [...(data.evaluations ?? [])];
+    seq = state.feedback.length + 1;
+    evalSeq = state.evaluations.length + 1;
+  }
+
   function setPreference(key: string, value: string) {
     const cleanKey = key.trim().toLowerCase();
     const cleanVal = value.trim();
     if (!cleanKey || !cleanVal) throw new Error('Preference "key" and "value" are required.');
     state.preferences[cleanKey] = cleanVal;
     flush();
+    options.hooks?.onSetPreference?.(cleanKey, cleanVal);
     return {key: cleanKey, value: cleanVal};
   }
 
@@ -109,12 +127,13 @@ export function createLearningStore(
     if (!(cleanKey in state.preferences)) return false;
     delete state.preferences[cleanKey];
     flush();
+    options.hooks?.onRemovePreference?.(cleanKey);
     return true;
   }
 
   function recordFeedback(input: RecordFeedbackInput): FeedbackEntry {
     const entry: FeedbackEntry = {
-      id: `fb-${seq++}`,
+      id: `fb-${seq++}-${Date.now().toString(36)}`,
       signal: input.signal,
       note: input.note?.trim() ?? '',
       profileId: input.profileId ?? 'lily',
@@ -125,12 +144,13 @@ export function createLearningStore(
     state.feedback.push(entry);
     if (state.feedback.length > 100) state.feedback = state.feedback.slice(-100);
     flush();
+    options.hooks?.onRecordFeedback?.(entry);
     return entry;
   }
 
   function recordEvaluation(input: RecordEvalInput): ConversationEvalRecord {
     const entry: ConversationEvalRecord = {
-      id: `eval-${evalSeq++}`,
+      id: `eval-${evalSeq++}-${Date.now().toString(36)}`,
       ...input,
       timestamp: new Date().toISOString(),
     };
@@ -138,6 +158,7 @@ export function createLearningStore(
     state.evaluations.push(entry);
     if (state.evaluations.length > 100) state.evaluations = state.evaluations.slice(-100);
     flush();
+    options.hooks?.onRecordEvaluation?.(entry);
     return entry;
   }
 
@@ -159,6 +180,7 @@ export function createLearningStore(
   }
 
   return {
+    hydrate,
     setPreference,
     getPreference: (key) => state.preferences[key.trim().toLowerCase()],
     getAllPreferences: () => ({...state.preferences}),

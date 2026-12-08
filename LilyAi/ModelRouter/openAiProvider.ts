@@ -9,11 +9,16 @@ export interface OpenAiProviderOptions {
 }
 
 interface ChatCompletionPayload {
+  model?: string;
   choices?: Array<{
     message?: {
       content?: string | null;
     };
   }>;
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+  };
 }
 
 function resolveChatEndpoint(rawBaseUrl: string): URL | null {
@@ -98,10 +103,15 @@ export function createOpenAiCompatibleProvider(
       throw new Error('LLM endpoint returned an empty message.');
     }
 
+    const resolvedModel = data.model?.trim() || modelName;
     return {
       text,
       providerId: id,
-      modelName,
+      modelName: resolvedModel,
+      usage: {
+        promptTokens: Math.max(0, Number(data.usage?.prompt_tokens ?? 0) || 0),
+        completionTokens: Math.max(0, Number(data.usage?.completion_tokens ?? 0) || 0),
+      },
     };
   }
 

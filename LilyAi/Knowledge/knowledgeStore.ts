@@ -19,11 +19,18 @@ export interface AddKnowledgeInput {
   source?: string;
 }
 
+export interface KnowledgeStoreHooks {
+  onUpsert?: (entry: KnowledgeEntry) => void;
+  onRemove?: (id: string) => void;
+}
+
 export interface KnowledgeStoreOptions {
   persistDir?: string;
+  hooks?: KnowledgeStoreHooks;
 }
 
 export interface KnowledgeStore {
+  hydrate: (docs: KnowledgeEntry[]) => void;
   addDocument: (input: AddKnowledgeInput) => KnowledgeEntry;
   searchDocuments: (query: string, limit?: number) => KnowledgeEntry[];
   listDocuments: () => KnowledgeEntry[];
@@ -50,6 +57,11 @@ export function createKnowledgeStore(
     store?.save(entries);
   }
 
+  function hydrate(docs: KnowledgeEntry[]): void {
+    entries = [...docs];
+    seq = entries.length + 1;
+  }
+
   function addDocument(input: AddKnowledgeInput): KnowledgeEntry {
     const cleanTitle = input.title.trim();
     const cleanContent = input.content.trim();
@@ -57,7 +69,7 @@ export function createKnowledgeStore(
       throw new Error('Knowledge document "title" and "content" are required.');
     }
     const entry: KnowledgeEntry = {
-      id: `doc-${seq++}`,
+      id: `doc-${seq++}-${Date.now().toString(36)}`,
       title: cleanTitle,
       content: cleanContent,
       tags: Array.isArray(input.tags)
@@ -68,6 +80,7 @@ export function createKnowledgeStore(
     };
     entries.push(entry);
     flush();
+    options.hooks?.onUpsert?.(entry);
     return entry;
   }
 
@@ -103,10 +116,12 @@ export function createKnowledgeStore(
     entries = entries.filter((e) => e.id !== id);
     if (entries.length === before) return false;
     flush();
+    options.hooks?.onRemove?.(id);
     return true;
   }
 
   return {
+    hydrate,
     addDocument,
     searchDocuments,
     listDocuments: () => [...entries],

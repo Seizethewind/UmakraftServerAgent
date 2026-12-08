@@ -8,7 +8,13 @@ interface PersistedDialogueMap {
   states: Record<string, DialogueState>;
 }
 
+export interface DialogueStateHooks {
+  onUpsert?: (state: DialogueState) => void;
+  onClear?: (conversationId: string) => void;
+}
+
 export interface DialogueStateManager {
+  hydrate: (states: DialogueState[]) => void;
   getState: (conversationId: string) => DialogueState | undefined;
   listStates: () => DialogueState[];
   advanceUserTurn: (conversationId: string, analysis: IntentAnalysis) => DialogueState;
@@ -36,6 +42,7 @@ function resolvePhase(
 
 export function createDialogueStateManager(options: {
   persistDir?: string;
+  hooks?: DialogueStateHooks;
 } = {}): DialogueStateManager {
   const store: ConfinedJsonStore<PersistedDialogueMap> | null = options.persistDir
     ? createConfinedJsonStore<PersistedDialogueMap>(
@@ -49,6 +56,10 @@ export function createDialogueStateManager(options: {
 
   function flush(): void {
     store?.save(data);
+  }
+
+  function hydrate(states: DialogueState[]): void {
+    data.states = Object.fromEntries(states.map((s) => [s.conversationId, structuredClone(s)]));
   }
 
   function advanceUserTurn(
@@ -86,6 +97,7 @@ export function createDialogueStateManager(options: {
 
     data.states[conversationId] = updated;
     flush();
+    options.hooks?.onUpsert?.(structuredClone(updated));
     return structuredClone(updated);
   }
 
@@ -98,6 +110,7 @@ export function createDialogueStateManager(options: {
     existing.lastFollowUpQuestion = extractFollowUpQuestion(replyText);
     existing.updatedAt = new Date().toISOString();
     flush();
+    options.hooks?.onUpsert?.(structuredClone(existing));
     return structuredClone(existing);
   }
 
@@ -105,10 +118,12 @@ export function createDialogueStateManager(options: {
     if (!(conversationId in data.states)) return false;
     delete data.states[conversationId];
     flush();
+    options.hooks?.onClear?.(conversationId);
     return true;
   }
 
   return {
+    hydrate,
     getState: (id) => (data.states[id] ? structuredClone(data.states[id]) : undefined),
     listStates: () => Object.values(data.states).map((s) => structuredClone(s)),
     advanceUserTurn,

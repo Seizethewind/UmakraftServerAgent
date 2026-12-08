@@ -1,0 +1,6 @@
+name = "umakraft-server"
+compatibility_date = "2025-12-01"
+pages_build_output_dir = "dist"
+
+# Cloudflare Pages build command: npm run build:cloudflare
+# Bulk-import RENDER_BACKEND_URL using .env.cloudflare.example

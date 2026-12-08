@@ -15,12 +15,22 @@ interface PersistedPersonalityState {
   profiles: Record<string, PersonalityProfile>;
 }
 
+export interface PersonalityStoreHooks {
+  onSwitchProfile?: (activeProfileId: string) => void;
+  onUpdateProfile?: (profile: PersonalityProfile) => void;
+}
+
 export interface PersonalityStoreOptions {
   persistDir?: string;
   initialProfileId?: string;
+  hooks?: PersonalityStoreHooks;
 }
 
 export interface PersonalityManager {
+  hydrate: (data: {
+    activeProfileId?: string;
+    profiles?: PersonalityProfile[];
+  }) => void;
   getProfile: () => PersonalityProfile;
   getActiveProfileId: () => string;
   listProfiles: () => PersonalityProfile[];
@@ -51,10 +61,11 @@ export function createPersonalityManager(
   options: PersonalityStoreOptions | Partial<PersonalityProfile> = {},
 ): PersonalityManager {
   const isStoreOpts =
-    'persistDir' in options || 'initialProfileId' in options;
+    'persistDir' in options || 'initialProfileId' in options || 'hooks' in options;
   const persistDir = isStoreOpts
     ? (options as PersonalityStoreOptions).persistDir
     : undefined;
+  const hooks = isStoreOpts ? (options as PersonalityStoreOptions).hooks : undefined;
 
   const store: ConfinedJsonStore<PersistedPersonalityState> | null = persistDir
     ? createConfinedJsonStore<PersistedPersonalityState>(
@@ -92,6 +103,18 @@ export function createPersonalityManager(
     return Object.values(state.profiles).map(cloneProfile);
   }
 
+  function hydrate(data: {
+    activeProfileId?: string;
+    profiles?: PersonalityProfile[];
+  }): void {
+    for (const p of data.profiles ?? []) {
+      state.profiles[p.id] = cloneProfile(p);
+    }
+    if (data.activeProfileId && state.profiles[data.activeProfileId]) {
+      state.activeProfileId = data.activeProfileId;
+    }
+  }
+
   function switchProfile(profileId: string): PersonalityProfile | undefined {
     const key = profileId.trim().toLowerCase();
     if (!state.profiles[key]) {
@@ -99,12 +122,13 @@ export function createPersonalityManager(
     }
     state.activeProfileId = key;
     flush();
+    hooks?.onSwitchProfile?.(key);
     return getProfile();
   }
 
   function updateProfile(patch: Partial<PersonalityProfile>): PersonalityProfile {
     const current = state.profiles[state.activeProfileId];
-    state.profiles[state.activeProfileId] = {
+    const nextProfile: PersonalityProfile = {
       ...current,
       ...patch,
       id: current.id,
@@ -119,11 +143,14 @@ export function createPersonalityManager(
         ? patch.behaviorRules.filter((item): item is string => typeof item === 'string')
         : current.behaviorRules,
     };
+    state.profiles[state.activeProfileId] = nextProfile;
     flush();
+    hooks?.onUpdateProfile?.(cloneProfile(nextProfile));
     return getProfile();
   }
 
   return {
+    hydrate,
     getProfile,
     getActiveProfileId: () => state.activeProfileId,
     listProfiles,

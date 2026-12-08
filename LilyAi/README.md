@@ -8,6 +8,7 @@ Modular deterministic AI Assistant Runtime and orchestrator coordinating **Disco
 - `Behavior/` — Missing-input clarification checks (`shouldAsk`) and scoped write-action confirmation staging (`/confirm`, `/cancel`).
 - `Context/` — Builds immutable turn snapshots (`role`, `topic`, `personality`, `memory`, `knowledge`, `learning`, `tasks`).
 - `Conversation/` — Standalone Conversation Engine (`conversationEngine.ts`), Dialogue State Manager (`dialogueState.ts`), intent/emotion recognizer (`intentRecognizer.ts`), JSON/TS policy (`policy.ts`), prompt builder (`promptBuilder.ts`), and 6-point feedback evaluator (`feedbackEvaluator.ts`).
+- `Database/` — Drizzle ORM Neon Postgres persistence, pgvector hybrid search, OpenAI-compatible router /embeddings (`embeddingService.ts`, `vectorMath.ts`), and AES-256-GCM credential encryption.
 - `Knowledge/` — Document/notes store with keyword retrieval and optional JSON persistence (`knowledge.json`).
 - `Learning/` — User preference, feedback, and conversational evaluation tracker with optional JSON persistence (`learning.json`).
 - `Memory/` — Conversation history and named facts with optional JSON persistence (`memory.json`).

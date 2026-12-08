@@ -22,11 +22,18 @@ export interface CreateTaskInput {
   createdBy?: string;
 }
 
+export interface TaskStoreHooks {
+  onUpsert?: (task: LilyTask) => void;
+  onDelete?: (taskId: string) => void;
+}
+
 export interface TaskManagerOptions {
   persistDir?: string;
+  hooks?: TaskStoreHooks;
 }
 
 export interface TaskManager {
+  hydrate: (loadedTasks: LilyTask[]) => void;
   createTask: (input: CreateTaskInput) => LilyTask;
   listTasks: (status?: LilyTaskStatus) => LilyTask[];
   getTask: (taskId: string) => LilyTask | undefined;
@@ -55,10 +62,15 @@ export function createTaskManager(
     }
   }
 
+  function hydrate(loadedTasks: LilyTask[]): void {
+    tasks = [...loadedTasks];
+    sequence = tasks.length + 1;
+  }
+
   function createTask(input: CreateTaskInput): LilyTask {
     const now = new Date().toISOString();
     const task: LilyTask = {
-      id: `task-${sequence++}`,
+      id: `task-${sequence++}-${Date.now().toString(36)}`,
       title: input.title.trim(),
       status: 'queued',
       channel: input.channel ?? 'http',
@@ -68,6 +80,7 @@ export function createTaskManager(
     };
     tasks.push(task);
     flush();
+    options.hooks?.onUpsert?.(task);
     return task;
   }
 
@@ -93,6 +106,7 @@ export function createTaskManager(
     task.status = status;
     task.updatedAt = new Date().toISOString();
     flush();
+    options.hooks?.onUpsert?.(task);
     return task;
   }
 
@@ -103,6 +117,7 @@ export function createTaskManager(
       return false;
     }
     flush();
+    options.hooks?.onDelete?.(taskId);
     return true;
   }
 
@@ -115,6 +130,7 @@ export function createTaskManager(
   }
 
   return {
+    hydrate,
     createTask,
     listTasks,
     getTask,

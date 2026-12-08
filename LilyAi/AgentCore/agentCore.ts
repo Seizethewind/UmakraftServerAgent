@@ -5,9 +5,9 @@ import type {
 } from '../Behavior/index.ts';
 import {buildTurnContext} from '../Context/index.ts';
 import type {ConversationEngine} from '../Conversation/index.ts';
-import type {KnowledgeStore} from '../Knowledge/index.ts';
+import type {KnowledgeEntry, KnowledgeStore} from '../Knowledge/index.ts';
 import type {LearningStore} from '../Learning/index.ts';
-import type {MemoryStore} from '../Memory/index.ts';
+import type {MemoryFact, MemoryStore} from '../Memory/index.ts';
 import type {ModelRouter} from '../ModelRouter/index.ts';
 import type {PersonalityManager} from '../Personality/index.ts';
 import {buildSystemPromptSnapshot} from '../Prompts/index.ts';
@@ -46,6 +46,10 @@ export interface AgentCoreDeps {
     pending: PendingConfirmation,
     message: NormalizedMessage,
   ) => Promise<RouteResponse>;
+  hybridRecall?: (query: string) => Promise<{
+    facts: MemoryFact[];
+    knowledge: KnowledgeEntry[];
+  }>;
 }
 
 export interface AgentTrace {
@@ -91,14 +95,20 @@ export function createAgentCore(deps: AgentCoreDeps): AgentCore {
     const role = roles.resolveRole(message);
     const topicMatch = topics.classify(message);
     const activeProfile = personality.getProfile();
+    const recalled = deps.hybridRecall
+      ? await deps.hybridRecall(message.text)
+      : {
+          facts: memory.recallFacts(message.text),
+          knowledge: knowledge.searchDocuments(message.text, 3),
+        };
     const ctx = buildTurnContext({
       message,
       role,
       topic: topicMatch,
       personality: activeProfile,
       recentTurns: memory.getRecentTurns(message.conversationId, 6),
-      relevantFacts: memory.recallFacts(message.text),
-      relevantKnowledge: knowledge.searchDocuments(message.text, 3),
+      relevantFacts: recalled.facts,
+      relevantKnowledge: recalled.knowledge,
       preferences: learning.getAllPreferences(),
       activeTasks: tasks.listTasks('in_progress').concat(tasks.listTasks('queued')),
     });

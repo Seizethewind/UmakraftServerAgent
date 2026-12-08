@@ -1,172 +1,112 @@
 import {useState} from 'react';
-import {Activity, AlertCircle, ArrowUpRight, CheckCircle2} from 'lucide-react';
+import {ArrowLeft} from 'lucide-react';
+import {WebChatCloudIcon} from './components/AppIcons.tsx';
+import {BootSplash} from './components/BootSplash.tsx';
+import {ConfiguredSystemsView} from './components/ConfiguredSystemsView.tsx';
 import {ConversationConsole} from './components/ConversationConsole.tsx';
-import {DialogueInspector} from './components/DialogueInspector.tsx';
+import {LauncherHome} from './components/LauncherHome.tsx';
+import {LiveMonitorView} from './components/LiveMonitorView.tsx';
+import {SettingsView} from './components/SettingsView.tsx';
+import {TopGearBar} from './components/TopGearBar.tsx';
 import {useConversationSession} from './hooks/useConversationSession.ts';
-
-interface HealthSnapshot {
-  ok: boolean;
-  service: string;
-  mode: string;
-  timestamp: string;
-}
-
-const DOMAINS = [
-  {name: 'LilyAi', role: 'Central Router & Conversation Engine', scope: 'Dialogue, Policy, Dispatch & Memory'},
-  {name: 'Discord', role: 'Channel Adapter', scope: 'Inbound Events & Replies'},
-  {name: 'Telegram', role: 'Channel Adapter', scope: 'Update Normalization & Replies'},
-  {name: 'Tools', role: 'Capability Registry', scope: 'Typed Local Execution'},
-  {name: 'Mcp', role: 'Protocol Bridge', scope: 'External Server Invocation'},
-] as const;
+import {useSystemProbe} from './hooks/useSystemProbe.ts';
+import type {AppView} from './types/system.ts';
 
 export default function App() {
-  const [health, setHealth] = useState<HealthSnapshot | null>(null);
-  const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
-  const [errorMessage, setErrorMessage] = useState('');
+  const [activeView, setActiveView] = useState<AppView>('home');
+  const systemProbe = useSystemProbe();
   const session = useConversationSession();
-
-  async function runHealthCheck() {
-    setStatus('loading');
-    setErrorMessage('');
-    try {
-      const response = await fetch('/api/health');
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      setHealth((await response.json()) as HealthSnapshot);
-      setStatus('ready');
-    } catch (error) {
-      setStatus('error');
-      setErrorMessage(error instanceof Error ? error.message : 'Unable to reach server.');
-    }
-  }
 
   const latestConversation = [...session.turns]
     .reverse()
     .find((t) => t.conversation)?.conversation;
 
+  if (systemProbe.booting) {
+    return <BootSplash probing={systemProbe.probing} />;
+  }
+
   return (
-    <div className="min-h-screen bg-white text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-6 py-4">
-          <a href="#overview" className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
-            LilyAi Router
-          </a>
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
-            <a href="#overview" className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">Overview</a>
-            <a href="#conversation" className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">Conversation</a>
-            <a href="#domains" className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">Domains</a>
-            <a href="#server" className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0">Server</a>
-          </nav>
-          <button
-            type="button"
-            onClick={runHealthCheck}
-            disabled={status === 'loading'}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Activity className="h-4 w-4" aria-hidden="true" />
-            <span>{status === 'loading' ? 'Checking...' : 'Check Server'}</span>
-          </button>
-        </div>
-      </header>
+    <div className="min-h-screen bg-slate-950 text-slate-100">
+      <TopGearBar
+        activeView={activeView}
+        probing={systemProbe.probing}
+        onNavigate={setActiveView}
+        onRefresh={() => void systemProbe.runProbe()}
+      />
 
-      <main className="mx-auto max-w-6xl px-6 py-10 space-y-10">
-        <section id="overview" className="max-w-3xl space-y-3">
-          <p className="text-xs font-medium text-slate-500">
-            Workspace Console · Conversation Engine &amp; Multi-Channel Router · Port 3000
-          </p>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 text-balance sm:text-4xl">
-            Natural dialogue management paired with deterministic assistant control.
-          </h1>
-          <p className="text-base leading-relaxed text-slate-600">
-            Test multi-turn conversation continuity, dynamic style switching, and command routing across HTTP, Discord, and Telegram channels.
-          </p>
-        </section>
+      <main>
+        {activeView === 'home' && (
+          <LauncherHome
+            connectedCount={systemProbe.connectedCount}
+            totalCount={systemProbe.systems.length}
+            onNavigate={setActiveView}
+          />
+        )}
 
-        <section id="conversation" className="space-y-4">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-xl font-semibold text-slate-900">Conversation Console</h2>
-            <span className="text-sm text-slate-500 tabular-nums">{session.turns.length} turns</span>
-          </div>
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-            <div className="lg:col-span-8">
-              <ConversationConsole
-                channel={session.channel}
-                profileId={session.profileId}
-                turns={session.turns}
-                sending={session.sending}
-                errorText={session.chatError}
-                onChannelChange={session.setChannel}
-                onProfileChange={session.changeProfile}
-                onSendMessage={session.sendMessage}
-                onSendFeedback={session.sendFeedback}
-                onResetSession={session.resetSession}
-              />
-            </div>
-            <div className="lg:col-span-4">
-              <DialogueInspector
-                conversationTrace={latestConversation}
-                activeProviderId={session.activeProviderId}
-                providers={session.providers}
-                feedbackStats={session.feedbackStats}
-              />
-            </div>
-          </div>
-        </section>
+        {activeView === 'monitor' && (
+          <LiveMonitorView onBack={() => setActiveView('home')} />
+        )}
 
-        <section id="server" className="rounded-xl border border-slate-200 bg-slate-50 p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
-              <h2 className="text-base font-semibold text-slate-900">Web Server Health Verification</h2>
-              <p className="text-sm text-slate-600">Endpoint <code className="font-mono text-slate-900">GET /api/health</code></p>
-            </div>
-            {status === 'ready' && health && (
-              <div className="flex items-center gap-2 text-sm font-medium text-emerald-700">
-                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Healthy · {health.mode} · <span className="font-mono tabular-nums">{health.timestamp}</span></span>
+        {activeView === 'webchat' && (
+          <section className="mx-auto max-w-4xl px-6 py-8 space-y-6">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setActiveView('home')}
+                aria-label="Back to launcher"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-800 bg-slate-900 text-slate-200 hover:border-slate-700 hover:bg-slate-800 cursor-pointer"
+              >
+                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <div className="flex items-center gap-3">
+                <WebChatCloudIcon className="h-8 w-8 text-blue-400 shrink-0" />
+                <h1 className="text-2xl font-bold tracking-tight text-slate-50">
+                  WebChat
+                </h1>
               </div>
-            )}
-            {status === 'error' && (
-              <div className="flex items-center gap-2 text-sm font-medium text-red-700">
-                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Error: {errorMessage}</span>
-              </div>
-            )}
-            {status === 'idle' && (
-              <p className="text-sm text-slate-500">Select Check Server to query the live Express health route.</p>
-            )}
-          </div>
-        </section>
+            </div>
 
-        <section id="domains" className="space-y-4">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-xl font-semibold text-slate-900">Connected Domains</h2>
-            <span className="text-sm text-slate-500 tabular-nums">5 modules</span>
-          </div>
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-600">
-                <tr>
-                  <th className="px-4 py-3">Directory</th>
-                  <th className="px-4 py-3">Role</th>
-                  <th className="px-4 py-3">Primary Scope</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {DOMAINS.map((domain) => (
-                  <tr key={domain.name} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-4 py-3 font-mono font-medium text-slate-900">
-                      <span className="inline-flex items-center gap-1">
-                        {domain.name}/
-                        <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">{domain.role}</td>
-                    <td className="px-4 py-3 text-slate-600">{domain.scope}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+            <ConversationConsole
+              profileId={session.profileId}
+              turns={session.turns}
+              sending={session.sending}
+              errorText={session.chatError}
+              onProfileChange={session.changeProfile}
+              onSendMessage={session.sendMessage}
+              onResetSession={session.resetSession}
+            />
+          </section>
+        )}
+
+        {activeView === 'config' && (
+          <ConfiguredSystemsView
+            systems={systemProbe.systems}
+            probing={systemProbe.probing}
+            pollingRunning={systemProbe.pollingRunning}
+            gatewayRunning={systemProbe.gatewayRunning}
+            gatewayConnected={systemProbe.gatewayConnected}
+            probeError={systemProbe.probeError}
+            conversationTrace={latestConversation}
+            activeProviderId={session.activeProviderId}
+            providers={session.providers}
+            feedbackStats={session.feedbackStats}
+            onBack={() => setActiveView('home')}
+            onRefresh={() => void systemProbe.runProbe()}
+            onTogglePolling={systemProbe.toggleTelegramPolling}
+            onToggleGateway={systemProbe.toggleDiscordGateway}
+            onSyncMcp={systemProbe.syncMcpTools}
+          />
+        )}
+
+        {activeView === 'settings' && (
+          <SettingsView
+            health={systemProbe.health}
+            probing={systemProbe.probing}
+            probeError={systemProbe.probeError}
+            onBack={() => setActiveView('home')}
+            onRefresh={() => void systemProbe.runProbe()}
+          />
+        )}
       </main>
     </div>
   );

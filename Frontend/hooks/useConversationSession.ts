@@ -1,14 +1,25 @@
 import {useEffect, useState} from 'react';
 import type {
   AgentProcessPayload,
-  ChannelMode,
   ChatTurnItem,
   ModelProviderItem,
   ProfileId,
 } from '../types/conversation.ts';
 
+const WEBCHAT_CHANNEL = 'http' as const;
+const WEBCHAT_CONVERSATION_ID = `workspace-${WEBCHAT_CHANNEL}`;
+
+interface PersistedTurnRow {
+  channel: string;
+  conversationId: string;
+  senderId: string;
+  userText: string;
+  replyText: string;
+  topic: string;
+  timestamp: string;
+}
+
 export function useConversationSession() {
-  const [channel, setChannel] = useState<ChannelMode>('http');
   const [profileId, setProfileId] = useState<ProfileId>('lily');
   const [turns, setTurns] = useState<ChatTurnItem[]>([]);
   const [sending, setSending] = useState(false);
@@ -50,8 +61,41 @@ export function useConversationSession() {
     }
   }
 
+  async function hydrateRecentTurns() {
+    try {
+      const res = await fetch(
+        `/api/lilyai/persistence/turns?conversationId=${encodeURIComponent(WEBCHAT_CONVERSATION_ID)}&limit=50`,
+      );
+      if (!res.ok) return;
+      const json = (await res.json()) as {
+        ok: boolean;
+        data?: {turns?: PersistedTurnRow[]};
+      };
+      const rows = json.data?.turns;
+      if (!Array.isArray(rows) || rows.length === 0) return;
+
+      const ordered = [...rows].reverse();
+      setTurns((prev) =>
+        prev.length > 0
+          ? prev
+          : ordered.map((row, index) => ({
+              id: `hydrated-${row.timestamp}-${index}`,
+              userText: row.userText,
+              replyText: row.replyText,
+              channel: WEBCHAT_CHANNEL,
+              profileId: 'lily',
+              modelProvider: 'persisted',
+              timestamp: row.timestamp,
+            })),
+      );
+    } catch {
+      // Keep empty state cleanly if persistence endpoint is unavailable
+    }
+  }
+
   useEffect(() => {
     void refreshAssistantMeta();
+    void hydrateRecentTurns();
   }, []);
 
   async function changeProfile(nextProfile: ProfileId) {
@@ -65,7 +109,7 @@ export function useConversationSession() {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setProfileId(nextProfile);
     } catch (err) {
-      setChatError(err instanceof Error ? err.message : 'Unable to switch profile.');
+      setChatError(err instanceof Error ? err.message : 'Unable to switch role.');
     }
   }
 
@@ -78,9 +122,9 @@ export function useConversationSession() {
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
           text,
-          channel,
+          channel: WEBCHAT_CHANNEL,
           senderId: 'workspace-user',
-          conversationId: `workspace-${channel}`,
+          conversationId: WEBCHAT_CONVERSATION_ID,
         }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -92,7 +136,7 @@ export function useConversationSession() {
           id: `turn-${Date.now()}`,
           userText: text,
           replyText: result.response.replyText,
-          channel,
+          channel: WEBCHAT_CHANNEL,
           profileId: result.trace.profileId,
           modelProvider: result.trace.modelProvider,
           timestamp: new Date().toISOString(),
@@ -107,40 +151,18 @@ export function useConversationSession() {
     }
   }
 
-  async function sendFeedback(turnId: string, signal: 'positive' | 'negative') {
-    const turn = turns.find((t) => t.id === turnId);
-    if (!turn) return;
-    try {
-      const res = await fetch('/api/lilyai/learning/feedback', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          signal,
-          topic: turn.conversation?.activeTopic ?? 'general',
-          note: `Workspace ${turn.conversation?.style ?? 'command'} turn`,
-          senderId: 'workspace-user',
-        }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setTurns((prev) => prev.map((t) => (t.id === turnId ? {...t, feedbackSent: signal} : t)));
-      void refreshAssistantMeta();
-    } catch (err) {
-      setChatError(err instanceof Error ? err.message : 'Failed to record feedback.');
-    }
-  }
-
   async function resetSession() {
     setChatError('');
     try {
-      await fetch(`/api/lilyai/conversation/state/workspace-${channel}`, {method: 'DELETE'});
+      await fetch(`/api/lilyai/conversation/state/${WEBCHAT_CONVERSATION_ID}`, {
+        method: 'DELETE',
+      });
     } finally {
       setTurns([]);
     }
   }
 
   return {
-    channel,
-    setChannel,
     profileId,
     turns,
     sending,
@@ -150,7 +172,6 @@ export function useConversationSession() {
     feedbackStats,
     changeProfile,
     sendMessage,
-    sendFeedback,
     resetSession,
   };
 }

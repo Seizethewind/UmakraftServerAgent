@@ -22,12 +22,21 @@ interface PersistedMemoryState {
   facts: Record<string, MemoryFact>;
 }
 
+export interface MemoryStoreHooks {
+  onRecordTurn?: (turn: MemoryTurn) => void;
+  onRememberFact?: (fact: MemoryFact) => void;
+  onForgetFact?: (key: string) => void;
+  onClearConversation?: (conversationId: string) => void;
+}
+
 export interface MemoryStoreOptions {
   persistDir?: string;
   maxTurnsPerConversation?: number;
+  hooks?: MemoryStoreHooks;
 }
 
 export interface MemoryStore {
+  hydrate: (data: {turns: MemoryTurn[]; facts: MemoryFact[]}) => void;
   recordTurn: (turn: MemoryTurn) => void;
   getRecentTurns: (conversationId: string, limit?: number) => MemoryTurn[];
   rememberFact: (key: string, value: string) => MemoryFact;
@@ -57,6 +66,11 @@ export function createMemoryStore(
     }
   }
 
+  function hydrate(data: {turns: MemoryTurn[]; facts: MemoryFact[]}): void {
+    state.turns = [...data.turns];
+    state.facts = Object.fromEntries(data.facts.map((f) => [f.key, f]));
+  }
+
   function recordTurn(turn: MemoryTurn): void {
     state.turns.push(turn);
     const sameConv = state.turns.filter(
@@ -74,6 +88,7 @@ export function createMemoryStore(
       });
     }
     flush();
+    options.hooks?.onRecordTurn?.(turn);
   }
 
   function getRecentTurns(conversationId: string, limit = 8): MemoryTurn[] {
@@ -91,6 +106,7 @@ export function createMemoryStore(
     };
     state.facts[cleanKey] = fact;
     flush();
+    options.hooks?.onRememberFact?.(fact);
     return fact;
   }
 
@@ -112,6 +128,7 @@ export function createMemoryStore(
     }
     delete state.facts[cleanKey];
     flush();
+    options.hooks?.onForgetFact?.(cleanKey);
     return true;
   }
 
@@ -120,6 +137,7 @@ export function createMemoryStore(
       (t) => t.conversationId !== conversationId,
     );
     flush();
+    options.hooks?.onClearConversation?.(conversationId);
   }
 
   function getStats() {
@@ -131,6 +149,7 @@ export function createMemoryStore(
   }
 
   return {
+    hydrate,
     recordTurn,
     getRecentTurns,
     rememberFact,

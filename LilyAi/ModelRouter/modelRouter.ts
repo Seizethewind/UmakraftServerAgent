@@ -7,12 +7,39 @@ export interface ModelProviderInput {
   context: TurnContext;
   fallbackText: string;
   conversationPlan?: ConversationPlan;
+  skipTelemetry?: boolean;
+}
+
+export interface ModelUsageTokens {
+  promptTokens: number;
+  completionTokens: number;
 }
 
 export interface ModelProviderOutput {
   text: string;
   providerId: string;
   modelName: string;
+  usage?: ModelUsageTokens;
+}
+
+export interface ModelUsageEvent {
+  id: string;
+  channel: string;
+  providerId: string;
+  modelName: string;
+  promptTokens: number;
+  completionTokens: number;
+  latencyMs: number;
+  timestamp: string;
+}
+
+export interface ModelLiveState {
+  working: boolean;
+  activeCount: number;
+  startedAt: string | null;
+  providerId: string;
+  modelName: string;
+  lastEvent: ModelUsageEvent | null;
 }
 
 export interface ModelProvider {
@@ -31,11 +58,16 @@ export interface ModelProviderSummary {
   active: boolean;
 }
 
+export interface ModelRouterOptions {
+  onUsage?: (event: ModelUsageEvent) => void;
+}
+
 export interface ModelRouter {
   registerProvider: (provider: ModelProvider) => void;
   setActiveProvider: (id: string) => boolean;
   getActiveProviderId: () => string;
   listProviders: () => ModelProviderSummary[];
+  getLiveState: () => ModelLiveState;
   generate: (input: ModelProviderInput) => Promise<ModelProviderOutput>;
 }
 
@@ -51,6 +83,7 @@ function createDeterministicProvider(): ModelProvider {
           text: conversationPlan.fallbackReply,
           providerId: 'deterministic',
           modelName: 'lilyai-deterministic-router-v1',
+          usage: {promptTokens: 0, completionTokens: 0},
         };
       }
       const knowledgeLine =
@@ -61,14 +94,18 @@ function createDeterministicProvider(): ModelProvider {
         text: `${fallbackText}${knowledgeLine}`,
         providerId: 'deterministic',
         modelName: 'lilyai-deterministic-router-v1',
+        usage: {promptTokens: 0, completionTokens: 0},
       };
     },
   };
 }
 
-export function createModelRouter(): ModelRouter {
+export function createModelRouter(options: ModelRouterOptions = {}): ModelRouter {
   const providers = new Map<string, ModelProvider>();
   let activeId = 'deterministic';
+  let activeCount = 0;
+  let startedAt: string | null = null;
+  let lastEvent: ModelUsageEvent | null = null;
 
   providers.set('deterministic', createDeterministicProvider());
 
@@ -95,17 +132,60 @@ export function createModelRouter(): ModelRouter {
     }));
   }
 
+  function getLiveState(): ModelLiveState {
+    const active = providers.get(activeId);
+    return {
+      working: activeCount > 0,
+      activeCount,
+      startedAt,
+      providerId: active?.id ?? activeId,
+      modelName: active?.modelName ?? 'unknown',
+      lastEvent,
+    };
+  }
+
   async function generate(input: ModelProviderInput): Promise<ModelProviderOutput> {
     const active = providers.get(activeId);
-    if (active && active.isAvailable()) {
-      try {
-        return await active.generate(input);
-      } catch {
-        // Fall through cleanly to deterministic primary provider
+    const startMs = Date.now();
+    if (!input.skipTelemetry) {
+      activeCount += 1;
+      if (!startedAt) startedAt = new Date().toISOString();
+    }
+
+    let output: ModelProviderOutput | null = null;
+    try {
+      if (active && active.isAvailable()) {
+        try {
+          output = await active.generate(input);
+        } catch {
+          // Fall through cleanly to deterministic primary provider
+        }
+      }
+      if (!output) {
+        const deterministic = providers.get('deterministic')!;
+        output = await deterministic.generate(input);
+      }
+      return output;
+    } finally {
+      if (!input.skipTelemetry) {
+        activeCount = Math.max(0, activeCount - 1);
+        if (activeCount === 0) startedAt = null;
+        if (output) {
+          const event: ModelUsageEvent = {
+            id: `usage-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            channel: input.context.message.channel,
+            providerId: output.providerId,
+            modelName: output.modelName,
+            promptTokens: Math.max(0, Math.floor(output.usage?.promptTokens ?? 0)),
+            completionTokens: Math.max(0, Math.floor(output.usage?.completionTokens ?? 0)),
+            latencyMs: Math.max(1, Date.now() - startMs),
+            timestamp: new Date().toISOString(),
+          };
+          lastEvent = event;
+          options.onUsage?.(event);
+        }
       }
     }
-    const deterministic = providers.get('deterministic')!;
-    return deterministic.generate(input);
   }
 
   return {
@@ -113,6 +193,7 @@ export function createModelRouter(): ModelRouter {
     setActiveProvider,
     getActiveProviderId: () => activeId,
     listProviders,
+    getLiveState,
     generate,
   };
 }

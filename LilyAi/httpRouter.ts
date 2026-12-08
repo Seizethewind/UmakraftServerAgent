@@ -2,8 +2,15 @@ import {Router} from 'express';
 import type {AgentCore} from './AgentCore/index.ts';
 import type {BehaviorEngine} from './Behavior/index.ts';
 import type {ConversationEngine} from './Conversation/index.ts';
+import type {
+  LocalSnapshotReaders,
+  PersistenceTracker,
+  UsageLogStore,
+} from './Database/index.ts';
+import {getSystemSecretsStatus} from './envSecrets.ts';
 import {mountLilyAiAssistantRoutes} from './httpAssistantRoutes.ts';
 import {mountLilyAiConversationRoutes} from './httpConversationRoutes.ts';
+import {mountLilyAiPersistenceRoutes} from './httpPersistenceRoutes.ts';
 import {getBodyObject, mountLilyAiStateRoutes} from './httpStateRoutes.ts';
 import type {KnowledgeStore} from './Knowledge/index.ts';
 import type {LearningStore} from './Learning/index.ts';
@@ -28,6 +35,9 @@ export interface LilyAiHttpDeps {
   behavior: BehaviorEngine;
   modelRouter: ModelRouter;
   conversation?: ConversationEngine;
+  persistence?: PersistenceTracker;
+  usageLogs?: UsageLogStore;
+  localSnapshotReaders?: LocalSnapshotReaders;
 }
 
 const VALID_CHANNELS = new Set<ChannelName>(['discord', 'telegram', 'http']);
@@ -47,6 +57,9 @@ export function createLilyAiExpressRouter(deps: LilyAiHttpDeps): Router {
     behavior,
     modelRouter,
     conversation,
+    persistence,
+    usageLogs,
+    localSnapshotReaders,
   } = deps;
 
   http.get('/status', (_req, res) => {
@@ -65,8 +78,13 @@ export function createLilyAiExpressRouter(deps: LilyAiHttpDeps): Router {
         modelProvider: modelRouter.getActiveProviderId(),
         pendingConfirmations: behavior.listPending().length,
         conversationStatesCount: conversation?.listStates().length ?? 0,
+        secrets: getSystemSecretsStatus(),
       },
     });
+  });
+
+  http.get('/env', (_req, res) => {
+    res.json({ok: true, data: getSystemSecretsStatus()});
   });
 
   http.post('/process', async (req, res) => {
@@ -111,6 +129,14 @@ export function createLilyAiExpressRouter(deps: LilyAiHttpDeps): Router {
     modelRouter,
   });
   mountLilyAiConversationRoutes(http, {conversation, learning, modelRouter});
+  mountLilyAiPersistenceRoutes(http, {
+    persistence,
+    usageLogs,
+    modelRouter,
+    localSnapshotReaders,
+    memory,
+    learning,
+  });
 
   http.get('/roles', (_req, res) => {
     res.json({ok: true, data: roles.listRoles()});

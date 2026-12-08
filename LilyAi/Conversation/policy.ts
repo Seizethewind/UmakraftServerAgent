@@ -58,12 +58,14 @@ export const DEFAULT_CONVERSATION_POLICY: ConversationPolicy = {
 };
 
 export interface ConversationPolicyStore {
+  hydrate: (loaded: ConversationPolicy) => void;
   getPolicy: () => ConversationPolicy;
   updatePolicy: (patch: Partial<ConversationPolicy>) => ConversationPolicy;
 }
 
 export function createConversationPolicyStore(options: {
   persistDir?: string;
+  onUpdate?: (policy: ConversationPolicy) => void;
 } = {}): ConversationPolicyStore {
   const store: ConfinedJsonStore<ConversationPolicy> | null = options.persistDir
     ? createConfinedJsonStore<ConversationPolicy>(
@@ -76,6 +78,10 @@ export function createConversationPolicyStore(options: {
   let policy: ConversationPolicy = store
     ? store.load()
     : structuredClone(DEFAULT_CONVERSATION_POLICY);
+
+  function hydrate(loaded: ConversationPolicy): void {
+    policy = structuredClone(loaded);
+  }
 
   function getPolicy(): ConversationPolicy {
     return structuredClone(policy);
@@ -95,8 +101,9 @@ export function createConversationPolicyStore(options: {
       },
     };
     store?.save(policy);
+    options.onUpdate?.(getPolicy());
     return getPolicy();
   }
 
-  return {getPolicy, updatePolicy};
+  return {hydrate, getPolicy, updatePolicy};
 }

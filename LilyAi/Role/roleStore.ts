@@ -12,6 +12,8 @@ export interface RoleProfile {
 export interface RoleManagerOptions {
   ownerIds?: string[];
   operatorIds?: string[];
+  ownerIdsEnvVar?: string;
+  operatorIdsEnvVar?: string;
 }
 
 export interface RoleManager {
@@ -47,16 +49,33 @@ const DEFAULT_ROLES: Record<RoleId, RoleProfile> = {
   },
 };
 
+function parseEnvIdList(envVar?: string): string[] {
+  if (!envVar) return [];
+  const raw = process.env[envVar] ?? '';
+  return raw
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
 export function createRoleManager(
   options: RoleManagerOptions = {},
 ): RoleManager {
-  const ownerSet = new Set(options.ownerIds ?? []);
-  const operatorSet = new Set(options.operatorIds ?? []);
+  const staticOwners = options.ownerIds ?? [];
+  const staticOperators = options.operatorIds ?? [];
 
   function resolveRole(message: NormalizedMessage): RoleProfile {
     if (message.channel === 'http') {
       return DEFAULT_ROLES.owner;
     }
+    const ownerSet = new Set([
+      ...staticOwners,
+      ...parseEnvIdList(options.ownerIdsEnvVar),
+    ]);
+    const operatorSet = new Set([
+      ...staticOperators,
+      ...parseEnvIdList(options.operatorIdsEnvVar),
+    ]);
     if (ownerSet.has(message.senderId)) {
       return DEFAULT_ROLES.owner;
     }

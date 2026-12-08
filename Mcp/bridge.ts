@@ -19,7 +19,7 @@ import {
 } from './validators.ts';
 
 export function createMcpBridge(options: McpBridgeOptions = {}): McpBridge {
-  const registry = createMcpServerRegistry(options.persistDir);
+  const registry = createMcpServerRegistry(options.persistDir, options.storage);
   const capabilities = new Map<string, McpCapability>();
   const rpcClient = createMcpJsonRpcClient();
 
@@ -162,6 +162,8 @@ export function createMcpBridge(options: McpBridgeOptions = {}): McpBridge {
   registry.loadSaved((server) => ensureDefaultHttpCapability(server.id));
 
   return {
+    hydrateServers: (servers) =>
+      registry.hydrate(servers, (server) => ensureDefaultHttpCapability(server.id)),
     registerServer,
     updateServer: (serverId, patch) =>
       registry.update(serverId, patch, countServerCapabilities),

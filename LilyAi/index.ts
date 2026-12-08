@@ -35,6 +35,18 @@ export type {
   SpeechAct,
   StyleProfile,
 } from './Conversation/index.ts';
+export {
+  getSystemSecretsStatus,
+  syncDotenvWithSystemSecrets,
+} from './envSecrets.ts';
+export type {EnvSecretStatus, SystemSecretsSnapshot} from './envSecrets.ts';
+export {probeAllSystemSecrets} from './secretProbe.ts';
+export type {
+  ProbeStatus,
+  SecretProbeDeps,
+  SecretProbeReport,
+  ServiceProbeResult,
+} from './secretProbe.ts';
 export {createLilyAiExpressRouter} from './httpRouter.ts';
 export type {LilyAiHttpDeps} from './httpRouter.ts';
 export {createKnowledgeStore} from './Knowledge/index.ts';
@@ -62,10 +74,12 @@ export type {
   MemoryTurn,
 } from './Memory/index.ts';
 export {
+  createGeminiProvider,
   createModelRouter,
   createOpenAiCompatibleProvider,
 } from './ModelRouter/index.ts';
 export type {
+  GeminiProviderOptions,
   ModelProvider,
   ModelProviderInput,
   ModelProviderKind,

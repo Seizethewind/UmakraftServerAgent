@@ -4,6 +4,7 @@ import type {
   McpAuthConfig,
   McpMaskedServerView,
   McpServerConfig,
+  McpStorageCallbacks,
 } from './types.ts';
 import {
   assertHeaderName,
@@ -59,6 +60,10 @@ function normalizeServerConfig(config: McpServerConfig): McpServerConfig {
 
 export interface McpServerRegistry {
   loadSaved: (onLoaded: (server: McpServerConfig) => void) => void;
+  hydrate: (
+    savedServers: ReadonlyArray<McpServerConfig>,
+    onLoaded: (server: McpServerConfig) => void,
+  ) => void;
   has: (serverId: string) => boolean;
   getRaw: (serverId: string) => McpServerConfig;
   register: (
@@ -78,12 +83,17 @@ export interface McpServerRegistry {
   listViews: (capCount: (id: string) => number) => McpMaskedServerView[];
 }
 
-export function createMcpServerRegistry(persistDir?: string): McpServerRegistry {
+export function createMcpServerRegistry(
+  persistDir?: string,
+  storage?: McpStorageCallbacks,
+): McpServerRegistry {
   const servers = new Map<string, McpServerConfig>();
   const persistence = persistDir ? createMcpPersistence(persistDir) : undefined;
 
-  function save(): void {
+  function save(upserted?: McpServerConfig, deletedId?: string): void {
     persistence?.save(Array.from(servers.values()));
+    if (upserted) storage?.onUpsert?.(upserted);
+    if (deletedId) storage?.onDelete?.(deletedId);
   }
 
   function getRaw(serverId: string): McpServerConfig {
@@ -103,7 +113,7 @@ export function createMcpServerRegistry(persistDir?: string): McpServerRegistry 
       throw new McpPortError(`MCP server "${normalized.id}" is already registered.`, 409);
     }
     servers.set(normalized.id, normalized);
-    save();
+    save(normalized);
     return sanitizeServerView(normalized, capCount(normalized.id));
   }
 
@@ -134,7 +144,7 @@ export function createMcpServerRegistry(persistDir?: string): McpServerRegistry 
       auth: mergedAuth,
     });
     servers.set(existing.id, updated);
-    save();
+    save(updated);
     return sanitizeServerView(updated, capCount(existing.id));
   }
 
@@ -142,15 +152,15 @@ export function createMcpServerRegistry(persistDir?: string): McpServerRegistry 
     if (!servers.delete(serverId)) {
       return false;
     }
-    save();
+    save(undefined, serverId);
     return true;
   }
 
-  function loadSaved(onLoaded: (server: McpServerConfig) => void): void {
-    if (!persistence) {
-      return;
-    }
-    for (const saved of persistence.load()) {
+  function hydrate(
+    savedServers: ReadonlyArray<McpServerConfig>,
+    onLoaded: (server: McpServerConfig) => void,
+  ): void {
+    for (const saved of savedServers) {
       try {
         const normalized = normalizeServerConfig(saved);
         servers.set(normalized.id, normalized);
@@ -161,8 +171,16 @@ export function createMcpServerRegistry(persistDir?: string): McpServerRegistry 
     }
   }
 
+  function loadSaved(onLoaded: (server: McpServerConfig) => void): void {
+    if (!persistence) {
+      return;
+    }
+    hydrate(persistence.load(), onLoaded);
+  }
+
   return {
     loadSaved,
+    hydrate,
     has: (serverId) => servers.has(serverId),
     getRaw,
     register,
