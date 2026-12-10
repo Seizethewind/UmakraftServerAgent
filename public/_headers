@@ -6,3 +6,6 @@
 
 /api/*
   Cache-Control: no-store
+
+/v1/*
+  Cache-Control: no-store

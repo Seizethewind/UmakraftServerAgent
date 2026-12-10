@@ -14,6 +14,16 @@ export function registerDefaultWebTools(registry: ToolRegistry): void {
       name: 'web.search',
       description:
         'Search the live web using DuckDuckGo with automatic Wikipedia fallback (no API key required).',
+      accessLevel: 'read',
+      source: 'local',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          query: {type: 'string', description: 'Search query string.'},
+          maxResults: {type: 'number', description: 'Maximum search results (default 5).'},
+        },
+        required: ['query'],
+      },
       execute: (input) => runWebSearch(input as WebSearchInput),
     });
   }
@@ -23,6 +33,16 @@ export function registerDefaultWebTools(registry: ToolRegistry): void {
       name: 'web.research',
       description:
         'Search top public pages, strip HTML safely, and extract ranked research findings with citations.',
+      accessLevel: 'read',
+      source: 'local',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          query: {type: 'string', description: 'Research topic or question.'},
+          maxPages: {type: 'number', description: 'Maximum pages to inspect.'},
+        },
+        required: ['query'],
+      },
       execute: (input) => runWebResearch(input as WebResearchInput),
     });
   }

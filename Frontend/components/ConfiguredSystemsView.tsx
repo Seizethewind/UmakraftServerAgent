@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {
   Activity,
   AlertCircle,
@@ -33,6 +33,7 @@ interface ConfiguredSystemsViewProps {
   activeProviderId: string;
   providers: ModelProviderItem[];
   feedbackStats: {positiveCount: number; negativeCount: number; totalEvaluations: number};
+  initialSystemId?: ConfiguredSystemId;
   onBack: () => void;
   onRefresh: () => void;
   onTogglePolling: () => Promise<void>;
@@ -85,13 +86,17 @@ export function ConfiguredSystemsView({
   activeProviderId,
   providers,
   feedbackStats,
+  initialSystemId,
   onBack,
   onRefresh,
   onTogglePolling,
   onToggleGateway,
   onSyncMcp,
 }: ConfiguredSystemsViewProps) {
-  const [selectedId, setSelectedId] = useState<ConfiguredSystemId>('discord');
+  const [selectedId, setSelectedId] = useState<ConfiguredSystemId>(initialSystemId ?? 'discord');
+  useEffect(() => {
+    if (initialSystemId) setSelectedId(initialSystemId);
+  }, [initialSystemId]);
   const selected = systems.find((s) => s.id === selectedId) ?? systems[0];
 
   return (
@@ -170,6 +175,7 @@ export function ConfiguredSystemsView({
         onTogglePolling={onTogglePolling}
         onToggleGateway={onToggleGateway}
         onSyncMcp={onSyncMcp}
+        onMcpRefresh={onRefresh}
       />
     </section>
   );

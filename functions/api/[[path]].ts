@@ -2,6 +2,7 @@ import {
   buildUpstreamApiUrl,
   filterProxyRequestHeaders,
   resolveBackendOrigin,
+  resolveProxyTimeoutMs,
 } from './proxyHelper.ts';
 
 interface ProxyEnv {
@@ -42,6 +43,8 @@ export async function proxyApiRequest(
 
   const headers = filterProxyRequestHeaders(request.headers, request.url);
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
+  const pathname = new URL(request.url).pathname;
+  const timeoutMs = resolveProxyTimeoutMs(pathname);
 
   try {
     const upstream = await fetch(upstreamUrl, {
@@ -51,7 +54,7 @@ export async function proxyApiRequest(
       redirect: 'manual',
       signal:
         typeof AbortSignal.timeout === 'function'
-          ? AbortSignal.timeout(25_000)
+          ? AbortSignal.timeout(timeoutMs)
           : undefined,
     });
 

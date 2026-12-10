@@ -5,6 +5,7 @@ import type {
 } from '../types/conversation.ts';
 import type {ConfiguredSystemTile} from '../types/system.ts';
 import {DialogueInspector} from './DialogueInspector.tsx';
+import {McpConnectionsPanel} from './McpConnectionsPanel.tsx';
 
 interface ConfiguredSystemDetailProps {
   system: ConfiguredSystemTile;
@@ -20,6 +21,7 @@ interface ConfiguredSystemDetailProps {
   onTogglePolling: () => Promise<void>;
   onToggleGateway: () => Promise<void>;
   onSyncMcp: () => Promise<void>;
+  onMcpRefresh?: () => void;
 }
 
 export function ConfiguredSystemDetail({
@@ -36,6 +38,7 @@ export function ConfiguredSystemDetail({
   onTogglePolling,
   onToggleGateway,
   onSyncMcp,
+  onMcpRefresh,
 }: ConfiguredSystemDetailProps) {
   const [busyAction, setBusyAction] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -123,18 +126,21 @@ export function ConfiguredSystemDetail({
       )}
 
       {system.id === 'mcp' && (
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <span className="text-sm text-slate-300">
-            Umakraft MCP Discovery Bridge
-          </span>
-          <button
-            type="button"
-            disabled={busyAction}
-            onClick={() => void runAction(onSyncMcp)}
-            className="inline-flex min-h-[44px] items-center rounded-xl bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
-          >
-            {busyAction ? 'Syncing...' : 'Sync MCP Tools'}
-          </button>
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <span className="text-sm text-slate-300">
+              Multi-Server MCP Discovery Bridge
+            </span>
+            <button
+              type="button"
+              disabled={busyAction}
+              onClick={() => void runAction(onSyncMcp)}
+              className="inline-flex min-h-[44px] items-center rounded-xl border border-slate-700 bg-slate-800 px-4 text-sm font-medium text-slate-100 hover:bg-slate-700 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {busyAction ? 'Syncing...' : 'Sync All MCP Tools'}
+            </button>
+          </div>
+          <McpConnectionsPanel onSynced={onMcpRefresh} />
         </div>
       )}
 

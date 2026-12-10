@@ -36,6 +36,8 @@ const STORE_METRICS: ReadonlyArray<{
   {key: 'tasks', label: 'Tasks'},
   {key: 'personalityProfiles', label: 'Profiles'},
   {key: 'mcpServers', label: 'MCP'},
+  {key: 'memberRoster', label: 'Roster'},
+  {key: 'unverifiedDocs', label: 'Unverified'},
 ];
 
 export function NeonDbPanel({
@@ -139,7 +141,7 @@ export function NeonDbPanel({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
         {STORE_METRICS.map((item) => (
           <div
             key={item.key}

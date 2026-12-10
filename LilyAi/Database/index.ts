@@ -62,6 +62,7 @@ export {
 export {
   buildStorePersistenceHooks,
   hydrateLilyFromNeon,
+  syncKnowledgeUpsertNow,
 } from './lilyHydrationWire.ts';
 export {buildLocalSnapshotReaders, type LilyCoreStores} from './snapshotReaders.ts';
 export {buildAgentHybridRecall} from './hybridRecall.ts';
@@ -79,3 +80,30 @@ export {
   type UsageWindowSummary,
 } from './usageAnalytics.ts';
 export {createInboundDeduper, type ClaimInboundFn} from './neonDedupe.ts';
+export {
+  ROSTER_DDL_STATEMENTS,
+  countRosterFromNeon,
+  deleteRosterMemberFromNeon,
+  loadRosterFromNeon,
+  upsertRosterMemberToNeon,
+} from './neonRosterRepo.ts';
+export {
+  SUMMARY_DDL_STATEMENTS,
+  deleteConversationSummariesFromNeon,
+  deleteSummaryFromNeon,
+  loadSummariesFromNeon,
+  upsertSummaryToNeon,
+} from './neonSummaryRepo.ts';
+export {
+  UNVERIFIED_DOCS_DDL_STATEMENTS,
+  deleteUnverifiedDocFromNeon,
+  loadUnverifiedDocsFromNeon,
+  upsertUnverifiedDocToNeon,
+} from './neonUnverifiedDocsRepo.ts';
+export {
+  API_KEYS_DDL_STATEMENTS,
+  deleteApiKeyFromNeon,
+  incrementApiKeyUsageInNeon,
+  loadApiKeysFromNeon,
+  upsertApiKeyToNeon,
+} from './neonApiKeysRepo.ts';

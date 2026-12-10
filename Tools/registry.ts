@@ -23,11 +23,12 @@ export function createToolRegistry(): ToolRegistry {
   function list(): ReadonlyArray<ToolSummary> {
     return Array.from(
       tools.values(),
-      ({name, description, accessLevel, source}) => ({
+      ({name, description, accessLevel, source, inputSchema}) => ({
         name,
         description,
         accessLevel: accessLevel ?? 'read',
         source: source ?? 'local',
+        inputSchema,
       }),
     );
   }
@@ -62,9 +63,14 @@ export function createToolRegistry(): ToolRegistry {
     }
   }
 
+  function remove(name: string): boolean {
+    return tools.delete(name);
+  }
+
   return {
     register,
     upsert,
+    remove,
     list,
     execute,
   };

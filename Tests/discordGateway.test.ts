@@ -9,18 +9,19 @@ import {createInboundDeduper} from '../LilyAi/Database/neonDedupe.ts';
 
 const BOT_ID = '1552885521498378262';
 
-test('extractDiscordInboundEvent accepts direct messages and strips nothing', () => {
+test('extractDiscordInboundEvent accepts direct messages and captures authorName', () => {
   const event = extractDiscordInboundEvent(
     {
       id: 'm1',
       channel_id: 'dm1',
       content: 'hello lily',
-      author: {id: 'u1', bot: false},
+      author: {id: 'u1', username: 'alice_dev', global_name: 'Alice', bot: false},
     },
     BOT_ID,
   );
   assert.ok(event);
   assert.equal(event.channelId, 'dm1');
+  assert.equal(event.authorName, 'Alice');
   assert.equal(event.content, 'hello lily');
 });
 

@@ -12,6 +12,7 @@ export interface TelegramUpdateEvent {
   messageId: number;
   chatId: string;
   fromUserId: string;
+  fromName?: string;
   text: string;
   dateIso: string;
 }

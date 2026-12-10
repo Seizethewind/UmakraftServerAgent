@@ -2,19 +2,21 @@ import type {Router} from 'express';
 import type {ConversationEngine} from './Conversation/index.ts';
 import {getBodyObject} from './httpStateRoutes.ts';
 import type {LearningStore} from './Learning/index.ts';
+import type {RollingSummaryStore} from './Memory/index.ts';
 import type {ModelRouter} from './ModelRouter/index.ts';
 
 export interface LilyAiConversationRouteDeps {
   conversation?: ConversationEngine;
   learning: LearningStore;
   modelRouter: ModelRouter;
+  summaries?: RollingSummaryStore;
 }
 
 export function mountLilyAiConversationRoutes(
   http: Router,
   deps: LilyAiConversationRouteDeps,
 ): void {
-  const {conversation, learning, modelRouter} = deps;
+  const {conversation, learning, modelRouter, summaries} = deps;
 
   http.get('/conversation', (req, res) => {
     const conversationId =
@@ -42,6 +44,7 @@ export function mountLilyAiConversationRoutes(
       return;
     }
     const cleared = conversation.clearState(req.params.conversationId);
+    summaries?.clearSummary(req.params.conversationId);
     res.json({ok: true, data: {cleared}});
   });
 

@@ -10,92 +10,79 @@ import {
   upsertTaskToNeon,
 } from './neonConfigRepos.ts';
 import {loadAllStateFromNeon} from './neonHydration.ts';
-import {
-  deleteKnowledgeFromNeon,
-  loadKnowledgeFromNeon,
-  upsertKnowledgeToNeon,
-} from './neonKnowledgeRepo.ts';
-import {
-  deletePreferenceFromNeon,
-  insertEvaluationToNeon,
-  insertFeedbackToNeon,
-  upsertPreferenceToNeon,
-} from './neonLearningRepo.ts';
-import {
-  deleteConversationTurnsFromNeon,
-  deleteMemoryFactFromNeon,
-  insertMemoryTurnToNeon,
-  loadMemoryFromNeon,
-  upsertMemoryFactToNeon,
-} from './neonMemoryRepo.ts';
+import {deleteKnowledgeFromNeon, loadKnowledgeFromNeon, upsertKnowledgeToNeon} from './neonKnowledgeRepo.ts';
+import {deletePreferenceFromNeon, insertEvaluationToNeon, insertFeedbackToNeon, upsertPreferenceToNeon} from './neonLearningRepo.ts';
+import {deleteConversationTurnsFromNeon, deleteMemoryFactFromNeon, insertMemoryTurnToNeon, loadMemoryFromNeon, upsertMemoryFactToNeon} from './neonMemoryRepo.ts';
+import {deleteRosterMemberFromNeon, loadRosterFromNeon, upsertRosterMemberToNeon} from './neonRosterRepo.ts';
+import {deleteConversationSummariesFromNeon, deleteSummaryFromNeon, loadSummariesFromNeon, upsertSummaryToNeon} from './neonSummaryRepo.ts';
+import {deleteUnverifiedDocFromNeon, loadUnverifiedDocsFromNeon, upsertUnverifiedDocToNeon} from './neonUnverifiedDocsRepo.ts';
 import {insertModelUsageToNeon, loadModelUsageFromNeon} from './neonUsageRepo.ts';
+import {deleteApiKeyFromNeon, incrementApiKeyUsageInNeon, loadApiKeysFromNeon, upsertApiKeyToNeon} from './neonApiKeysRepo.ts';
 import type {PersistenceTracker} from './persistenceGateway.ts';
 import type {LilyCoreStores} from './snapshotReaders.ts';
 
 export function buildStorePersistenceHooks(tracker: PersistenceTracker) {
+  const db = () => tracker.bundle!.db;
   return {
     memory: {
-      onRecordTurn: (turn: Parameters<typeof insertMemoryTurnToNeon>[1]) =>
-        tracker.runAsync(() => insertMemoryTurnToNeon(tracker.bundle!.db, turn)),
-      onRememberFact: (fact: Parameters<typeof upsertMemoryFactToNeon>[1]) =>
-        tracker.runAsync(() => upsertMemoryFactToNeon(tracker.bundle!.db, fact)),
-      onForgetFact: (key: string) =>
-        tracker.runAsync(() => deleteMemoryFactFromNeon(tracker.bundle!.db, key)),
-      onClearConversation: (conversationId: string) =>
-        tracker.runAsync(() =>
-          deleteConversationTurnsFromNeon(tracker.bundle!.db, conversationId),
-        ),
+      onRecordTurn: (t: Parameters<typeof insertMemoryTurnToNeon>[1]) => tracker.runAsync(() => insertMemoryTurnToNeon(db(), t)),
+      onRememberFact: (f: Parameters<typeof upsertMemoryFactToNeon>[1]) => tracker.runAsync(() => upsertMemoryFactToNeon(db(), f)),
+      onForgetFact: (k: string) => tracker.runAsync(() => deleteMemoryFactFromNeon(db(), k)),
+      onClearConversation: (cid: string) => tracker.runAsync(() => deleteConversationTurnsFromNeon(db(), cid)),
     },
     knowledge: {
-      onUpsert: (entry: Parameters<typeof upsertKnowledgeToNeon>[1]) =>
-        tracker.runAsync(() => upsertKnowledgeToNeon(tracker.bundle!.db, entry)),
-      onRemove: (id: string) =>
-        tracker.runAsync(() => deleteKnowledgeFromNeon(tracker.bundle!.db, id)),
+      onUpsert: (e: Parameters<typeof upsertKnowledgeToNeon>[1]) => tracker.runAsync(() => upsertKnowledgeToNeon(db(), e)),
+      onRemove: (id: string) => tracker.runAsync(() => deleteKnowledgeFromNeon(db(), id)),
+    },
+    unverifiedDocs: {
+      onUpsert: (d: Parameters<typeof upsertUnverifiedDocToNeon>[1]) => tracker.runAsync(() => upsertUnverifiedDocToNeon(db(), d)),
+      onRemove: (id: string) => tracker.runAsync(() => deleteUnverifiedDocFromNeon(db(), id)),
     },
     learning: {
-      onSetPreference: (key: string, value: string) =>
-        tracker.runAsync(() => upsertPreferenceToNeon(tracker.bundle!.db, key, value)),
-      onRemovePreference: (key: string) =>
-        tracker.runAsync(() => deletePreferenceFromNeon(tracker.bundle!.db, key)),
-      onRecordFeedback: (entry: Parameters<typeof insertFeedbackToNeon>[1]) =>
-        tracker.runAsync(() => insertFeedbackToNeon(tracker.bundle!.db, entry)),
-      onRecordEvaluation: (record: Parameters<typeof insertEvaluationToNeon>[1]) =>
-        tracker.runAsync(() => insertEvaluationToNeon(tracker.bundle!.db, record)),
+      onSetPreference: (k: string, v: string) => tracker.runAsync(() => upsertPreferenceToNeon(db(), k, v)),
+      onRemovePreference: (k: string) => tracker.runAsync(() => deletePreferenceFromNeon(db(), k)),
+      onRecordFeedback: (e: Parameters<typeof insertFeedbackToNeon>[1]) => tracker.runAsync(() => insertFeedbackToNeon(db(), e)),
+      onRecordEvaluation: (r: Parameters<typeof insertEvaluationToNeon>[1]) => tracker.runAsync(() => insertEvaluationToNeon(db(), r)),
     },
     tasks: {
-      onUpsert: (task: Parameters<typeof upsertTaskToNeon>[1]) =>
-        tracker.runAsync(() => upsertTaskToNeon(tracker.bundle!.db, task)),
-      onDelete: (taskId: string) =>
-        tracker.runAsync(() => deleteTaskFromNeon(tracker.bundle!.db, taskId)),
+      onUpsert: (t: Parameters<typeof upsertTaskToNeon>[1]) => tracker.runAsync(() => upsertTaskToNeon(db(), t)),
+      onDelete: (id: string) => tracker.runAsync(() => deleteTaskFromNeon(db(), id)),
     },
     personality: {
-      onSwitchProfile: (activeProfileId: string) =>
-        tracker.runAsync(() =>
-          upsertSystemSettingToNeon(tracker.bundle!.db, 'active_profile_id', activeProfileId),
-        ),
-      onUpdateProfile: (profile: Parameters<typeof upsertPersonalityProfileToNeon>[1]) =>
-        tracker.runAsync(() => upsertPersonalityProfileToNeon(tracker.bundle!.db, profile)),
+      onSwitchProfile: (id: string) => tracker.runAsync(() => upsertSystemSettingToNeon(db(), 'active_profile_id', id)),
+      onUpdateProfile: (p: Parameters<typeof upsertPersonalityProfileToNeon>[1]) =>
+        tracker.runAsync(() => upsertPersonalityProfileToNeon(db(), p)),
     },
     dialogue: {
-      onUpsert: (state: Parameters<typeof upsertDialogueStateToNeon>[1]) =>
-        tracker.runAsync(() => upsertDialogueStateToNeon(tracker.bundle!.db, state)),
-      onClear: (conversationId: string) =>
-        tracker.runAsync(() => deleteDialogueStateFromNeon(tracker.bundle!.db, conversationId)),
+      onUpsert: (s: Parameters<typeof upsertDialogueStateToNeon>[1]) => tracker.runAsync(() => upsertDialogueStateToNeon(db(), s)),
+      onClear: (cid: string) => tracker.runAsync(() => deleteDialogueStateFromNeon(db(), cid)),
     },
-    onPolicyUpdate: (policy: unknown) =>
-      tracker.runAsync(() =>
-        upsertSystemSettingToNeon(tracker.bundle!.db, 'conversation_policy', policy),
-      ),
+    onPolicyUpdate: (policy: unknown) => tracker.runAsync(() => upsertSystemSettingToNeon(db(), 'conversation_policy', policy)),
     mcp: {
-      onUpsert: (server) =>
-        tracker.runAsync(() => upsertMcpServerToNeon(tracker.bundle!.db, server)),
-      onDelete: (serverId) =>
-        tracker.runAsync(() => deleteMcpServerFromNeon(tracker.bundle!.db, serverId)),
+      onUpsert: (s) => tracker.runAsync(() => upsertMcpServerToNeon(db(), s)),
+      onDelete: (id) => tracker.runAsync(() => deleteMcpServerFromNeon(db(), id)),
     } satisfies McpStorageCallbacks,
     usage: {
-      onInsert: (event: Parameters<typeof insertModelUsageToNeon>[1]) =>
-        tracker.runAsync(() => insertModelUsageToNeon(tracker.bundle!.db, event)),
+      onInsert: (e: Parameters<typeof insertModelUsageToNeon>[1]) => tracker.runAsync(() => insertModelUsageToNeon(db(), e)),
     },
+    roster: {
+      onUpsert: (e: Parameters<typeof upsertRosterMemberToNeon>[1]) => tracker.runAsync(() => upsertRosterMemberToNeon(db(), e)),
+      onDelete: (id: string) => tracker.runAsync(() => deleteRosterMemberFromNeon(db(), id)),
+      onSyncReport: (r: unknown) => tracker.runAsync(() => upsertSystemSettingToNeon(db(), 'roster_sync_report', r)),
+    },
+    summaries: {
+      onUpsert: (s: Parameters<typeof upsertSummaryToNeon>[1]) => tracker.runAsync(() => upsertSummaryToNeon(db(), s)),
+      onDelete: (k: string) => tracker.runAsync(() => deleteSummaryFromNeon(db(), k)),
+      onClearConversation: (cid: string) => tracker.runAsync(() => deleteConversationSummariesFromNeon(db(), cid)),
+    },
+    apiKeys: {
+      onUpsert: (k: Parameters<typeof upsertApiKeyToNeon>[1]) => tracker.runAsync(() => upsertApiKeyToNeon(db(), k)),
+      onUsage: (id: string, pt: number, ct: number, at: string) =>
+        tracker.runAsync(() => incrementApiKeyUsageInNeon(db(), id, pt, ct, at)),
+      onDelete: (id: string) => tracker.runAsync(() => deleteApiKeyFromNeon(db(), id)),
+    },
+    onGatewayResilienceUpdate: (cfg: unknown) =>
+      tracker.runAsync(() => upsertSystemSettingToNeon(db(), 'gateway_resilience_config', cfg)),
   };
 }
 
@@ -106,19 +93,22 @@ export async function hydrateLilyFromNeon(
   const bundle = await tracker.connect();
   if (!bundle) return false;
 
-  const [mem, know, rest, usageRows] = await Promise.all([
-    loadMemoryFromNeon(bundle.db, 250),
-    loadKnowledgeFromNeon(bundle.db),
-    loadAllStateFromNeon(bundle.db),
-    loadModelUsageFromNeon(bundle.db, 5000),
-  ]);
+  const [mem, know, rest, usageRows, rosterRows, summaryRows, unverifiedRows, apiKeyRows] =
+    await Promise.all([
+      loadMemoryFromNeon(bundle.db, 250),
+      loadKnowledgeFromNeon(bundle.db),
+      loadAllStateFromNeon(bundle.db),
+      loadModelUsageFromNeon(bundle.db, 5000),
+      loadRosterFromNeon(bundle.db),
+      loadSummariesFromNeon(bundle.db),
+      loadUnverifiedDocsFromNeon(bundle.db),
+      loadApiKeysFromNeon(bundle.db),
+    ]);
 
   if (mem.turns.length > 0 || mem.facts.length > 0) {
     stores.memory.hydrate({turns: mem.turns, facts: mem.facts});
   }
-  if (know.length > 0) {
-    stores.knowledge.hydrate(know);
-  }
+  if (know.length > 0) stores.knowledge.hydrate(know);
   if (
     Object.keys(rest.preferences).length > 0 ||
     rest.feedback.length > 0 ||
@@ -130,9 +120,7 @@ export async function hydrateLilyFromNeon(
       evaluations: rest.evaluations,
     });
   }
-  if (rest.tasks.length > 0) {
-    stores.tasks.hydrate(rest.tasks);
-  }
+  if (rest.tasks.length > 0) stores.tasks.hydrate(rest.tasks);
   if (rest.profiles.length > 0 || rest.activeProfileId) {
     stores.personality.hydrate({
       activeProfileId: rest.activeProfileId,
@@ -152,11 +140,35 @@ export async function hydrateLilyFromNeon(
     states: rest.dialogueStates.length > 0 ? rest.dialogueStates : undefined,
     policy: rest.conversationPolicy,
   });
-  if (rest.mcpServers.length > 0) {
-    stores.mcp.hydrateServers(rest.mcpServers);
+  if (rest.mcpServers.length > 0) stores.mcp.hydrateServers(rest.mcpServers);
+  if (usageRows.length > 0) stores.usageLogs?.hydrate(usageRows);
+  if (rosterRows.length > 0 || rest.rosterSyncReport) {
+    stores.roster?.hydrate(rosterRows, rest.rosterSyncReport);
   }
-  if (usageRows.length > 0) {
-    stores.usageLogs?.hydrate(usageRows);
+  if (summaryRows.length > 0) stores.summaries?.hydrate(summaryRows);
+  if (unverifiedRows.length > 0 && stores.unverifiedDocs) {
+    const changed = stores.unverifiedDocs.hydrate(unverifiedRows);
+    for (const item of changed) {
+      await upsertUnverifiedDocToNeon(bundle.db, item);
+    }
   }
+  if (apiKeyRows.length > 0) stores.apiKeys?.hydrate(apiKeyRows);
+  if (rest.gatewayResilience) stores.resilience?.hydrate(rest.gatewayResilience);
   return true;
+}
+
+export async function syncKnowledgeUpsertNow(
+  tracker: PersistenceTracker | undefined,
+  entry: Parameters<typeof upsertKnowledgeToNeon>[1],
+): Promise<void> {
+  if (!tracker?.bundle) return;
+  try {
+    await upsertKnowledgeToNeon(tracker.bundle.db, entry);
+    tracker.lastSyncAt = new Date().toISOString();
+    tracker.lastError = null;
+  } catch (error) {
+    tracker.lastError =
+      error instanceof Error ? error.message : 'Neon knowledge write failed.';
+    throw error;
+  }
 }

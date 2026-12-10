@@ -4,6 +4,9 @@ export type {GeminiProviderOptions} from './geminiProvider.ts';
 export {createOpenAiCompatibleProvider} from './openAiProvider.ts';
 export type {OpenAiProviderOptions} from './openAiProvider.ts';
 export type {
+  LlmChatMessage,
+  LlmToolCall,
+  LlmToolDefinition,
   ModelLiveState,
   ModelProvider,
   ModelProviderInput,

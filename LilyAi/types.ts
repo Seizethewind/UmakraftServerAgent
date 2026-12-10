@@ -6,6 +6,7 @@ export interface NormalizedMessage {
   id: string;
   channel: ChannelName;
   senderId: string;
+  senderName?: string;
   conversationId: string;
   text: string;
   timestamp: string;

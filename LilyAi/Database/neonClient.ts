@@ -1,5 +1,9 @@
 import {neon, type NeonQueryFunction} from '@neondatabase/serverless';
 import {drizzle, type NeonHttpDatabase} from 'drizzle-orm/neon-http';
+import {API_KEYS_DDL_STATEMENTS} from './neonApiKeysRepo.ts';
+import {ROSTER_DDL_STATEMENTS} from './neonRosterRepo.ts';
+import {SUMMARY_DDL_STATEMENTS} from './neonSummaryRepo.ts';
+import {UNVERIFIED_DOCS_DDL_STATEMENTS} from './neonUnverifiedDocsRepo.ts';
 import * as schema from './schema.ts';
 
 export type LilyNeonDb = NeonHttpDatabase<typeof schema>;
@@ -16,11 +20,13 @@ const CORE_DDL_STATEMENTS: ReadonlyArray<string> = [
     channel TEXT NOT NULL,
     conversation_id TEXT NOT NULL,
     sender_id TEXT NOT NULL,
+    sender_name TEXT,
     user_text TEXT NOT NULL,
     reply_text TEXT NOT NULL,
     topic TEXT NOT NULL,
     timestamp TEXT NOT NULL
   )`,
+  `ALTER TABLE memory_turns ADD COLUMN IF NOT EXISTS sender_name TEXT`,
   `CREATE INDEX IF NOT EXISTS idx_memory_turns_conv_id ON memory_turns (conversation_id, id DESC)`,
   `CREATE TABLE IF NOT EXISTS dialogue_states (
     conversation_id TEXT PRIMARY KEY,
@@ -140,7 +146,13 @@ async function bootstrapTables(
     updated_at TEXT NOT NULL
   )`);
 
-  for (const stmt of CORE_DDL_STATEMENTS) {
+  for (const stmt of [
+    ...CORE_DDL_STATEMENTS,
+    ...ROSTER_DDL_STATEMENTS,
+    ...SUMMARY_DDL_STATEMENTS,
+    ...UNVERIFIED_DOCS_DDL_STATEMENTS,
+    ...API_KEYS_DDL_STATEMENTS,
+  ]) {
     await sql.query(stmt);
   }
 

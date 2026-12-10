@@ -10,6 +10,7 @@ import type {
   SpeechAct,
 } from '../Conversation/types.ts';
 import type {PersonalityProfile, PersonalityTone} from '../Personality/profiles.ts';
+import type {RouterResilienceConfig} from '../Gateway/resilienceTypes.ts';
 import type {LilyTask, LilyTaskStatus} from '../Task/taskStore.ts';
 import type {ChannelName} from '../types.ts';
 import type {LilyNeonDb} from './neonClient.ts';
@@ -23,10 +24,14 @@ import {
   mcpServers,
   memoryFacts,
   memoryTurns,
+  memberRoster,
   personalityProfiles,
+  platformApiKeys,
   systemSettings,
   tasks,
+  unverifiedDocs,
 } from './schema.ts';
+import type {RosterSyncReport} from '../Roster/types.ts';
 import {decryptJsonPayload} from './secretCipher.ts';
 
 export interface PersistenceCounts {
@@ -40,6 +45,9 @@ export interface PersistenceCounts {
   tasks: number;
   personalityProfiles: number;
   mcpServers: number;
+  memberRoster: number;
+  unverifiedDocs: number;
+  platformApiKeys: number;
 }
 
 export async function queryNeonTableCounts(
@@ -56,6 +64,9 @@ export async function queryNeonTableCounts(
     taskC,
     profC,
     mcpC,
+    rosterC,
+    unverifiedC,
+    apiKeysC,
   ] = await Promise.all([
     db.select({c: count()}).from(memoryTurns),
     db.select({c: count()}).from(memoryFacts),
@@ -67,6 +78,9 @@ export async function queryNeonTableCounts(
     db.select({c: count()}).from(tasks),
     db.select({c: count()}).from(personalityProfiles),
     db.select({c: count()}).from(mcpServers),
+    db.select({c: count()}).from(memberRoster),
+    db.select({c: count()}).from(unverifiedDocs),
+    db.select({c: count()}).from(platformApiKeys),
   ]);
 
   return {
@@ -80,6 +94,9 @@ export async function queryNeonTableCounts(
     tasks: Number(taskC[0]?.c ?? 0),
     personalityProfiles: Number(profC[0]?.c ?? 0),
     mcpServers: Number(mcpC[0]?.c ?? 0),
+    memberRoster: Number(rosterC[0]?.c ?? 0),
+    unverifiedDocs: Number(unverifiedC[0]?.c ?? 0),
+    platformApiKeys: Number(apiKeysC[0]?.c ?? 0),
   };
 }
 
@@ -142,6 +159,12 @@ export async function loadAllStateFromNeon(db: LilyNeonDb) {
         : undefined,
     conversationPolicy: settingsMap.get('conversation_policy') as
       | ConversationPolicy
+      | undefined,
+    gatewayResilience: settingsMap.get('gateway_resilience_config') as
+      | Partial<RouterResilienceConfig>
+      | undefined,
+    rosterSyncReport: settingsMap.get('roster_sync_report') as
+      | RosterSyncReport
       | undefined,
     mcpServers: mcpRows.map((m): McpServerConfig => ({
       id: m.id,

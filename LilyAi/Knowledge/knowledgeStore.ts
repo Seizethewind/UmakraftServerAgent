@@ -19,6 +19,16 @@ export interface AddKnowledgeInput {
   source?: string;
 }
 
+export interface UpdateKnowledgeInput {
+  title?: string;
+  content?: string;
+  tags?: string[];
+}
+
+export interface KnowledgeWriteOptions {
+  skipHook?: boolean;
+}
+
 export interface KnowledgeStoreHooks {
   onUpsert?: (entry: KnowledgeEntry) => void;
   onRemove?: (id: string) => void;
@@ -31,12 +41,22 @@ export interface KnowledgeStoreOptions {
 
 export interface KnowledgeStore {
   hydrate: (docs: KnowledgeEntry[]) => void;
-  addDocument: (input: AddKnowledgeInput) => KnowledgeEntry;
+  addDocument: (input: AddKnowledgeInput, writeOpts?: KnowledgeWriteOptions) => KnowledgeEntry;
+  updateDocument: (
+    id: string,
+    patch: UpdateKnowledgeInput,
+    writeOpts?: KnowledgeWriteOptions,
+  ) => KnowledgeEntry | null;
   searchDocuments: (query: string, limit?: number) => KnowledgeEntry[];
   listDocuments: () => KnowledgeEntry[];
   getDocument: (id: string) => KnowledgeEntry | undefined;
-  removeDocument: (id: string) => boolean;
+  removeDocument: (id: string, writeOpts?: KnowledgeWriteOptions) => boolean;
   getStats: () => {totalDocuments: number; persisted: boolean};
+}
+
+function normalizeTags(tags?: string[]): string[] {
+  if (!Array.isArray(tags)) return [];
+  return Array.from(new Set(tags.map((t) => t.trim().toLowerCase()).filter(Boolean)));
 }
 
 export function createKnowledgeStore(
@@ -62,7 +82,10 @@ export function createKnowledgeStore(
     seq = entries.length + 1;
   }
 
-  function addDocument(input: AddKnowledgeInput): KnowledgeEntry {
+  function addDocument(
+    input: AddKnowledgeInput,
+    writeOpts?: KnowledgeWriteOptions,
+  ): KnowledgeEntry {
     const cleanTitle = input.title.trim();
     const cleanContent = input.content.trim();
     if (!cleanTitle || !cleanContent) {
@@ -72,16 +95,40 @@ export function createKnowledgeStore(
       id: `doc-${seq++}-${Date.now().toString(36)}`,
       title: cleanTitle,
       content: cleanContent,
-      tags: Array.isArray(input.tags)
-        ? input.tags.map((t) => t.trim().toLowerCase()).filter(Boolean)
-        : [],
+      tags: normalizeTags(input.tags),
       source: input.source?.trim() || 'manual',
       updatedAt: new Date().toISOString(),
     };
     entries.push(entry);
     flush();
-    options.hooks?.onUpsert?.(entry);
+    if (!writeOpts?.skipHook) options.hooks?.onUpsert?.(entry);
     return entry;
+  }
+
+  function updateDocument(
+    id: string,
+    patch: UpdateKnowledgeInput,
+    writeOpts?: KnowledgeWriteOptions,
+  ): KnowledgeEntry | null {
+    const idx = entries.findIndex((e) => e.id === id);
+    if (idx === -1) return null;
+    const prev = entries[idx];
+    const cleanTitle = patch.title !== undefined ? patch.title.trim() : prev.title;
+    const cleanContent = patch.content !== undefined ? patch.content.trim() : prev.content;
+    if (!cleanTitle || !cleanContent) {
+      throw new Error('Knowledge document "title" and "content" cannot be empty.');
+    }
+    const updated: KnowledgeEntry = {
+      ...prev,
+      title: cleanTitle,
+      content: cleanContent,
+      tags: patch.tags !== undefined ? normalizeTags(patch.tags) : prev.tags,
+      updatedAt: new Date().toISOString(),
+    };
+    entries[idx] = updated;
+    flush();
+    if (!writeOpts?.skipHook) options.hooks?.onUpsert?.(updated);
+    return updated;
   }
 
   function searchDocuments(query: string, limit = 5): KnowledgeEntry[] {
@@ -111,18 +158,19 @@ export function createKnowledgeStore(
     return scored.slice(0, limit).map((item) => item.doc);
   }
 
-  function removeDocument(id: string): boolean {
+  function removeDocument(id: string, writeOpts?: KnowledgeWriteOptions): boolean {
     const before = entries.length;
     entries = entries.filter((e) => e.id !== id);
     if (entries.length === before) return false;
     flush();
-    options.hooks?.onRemove?.(id);
+    if (!writeOpts?.skipHook) options.hooks?.onRemove?.(id);
     return true;
   }
 
   return {
     hydrate,
     addDocument,
+    updateDocument,
     searchDocuments,
     listDocuments: () => [...entries],
     getDocument: (id) => entries.find((e) => e.id === id),

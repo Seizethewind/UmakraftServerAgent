@@ -31,13 +31,33 @@ export function resolveBackendOrigin(rawUrl: string | undefined): string | null 
   }
 }
 
+export function isAllowedProxyPath(pathname: string): boolean {
+  return (
+    pathname === '/api' ||
+    pathname.startsWith('/api/') ||
+    pathname === '/v1' ||
+    pathname.startsWith('/v1/')
+  );
+}
+
+export function resolveProxyTimeoutMs(pathname: string): number {
+  if (
+    pathname === '/v1' ||
+    pathname.startsWith('/v1/') ||
+    pathname.startsWith('/api/lilyai/coding-agent/')
+  ) {
+    return 125_000;
+  }
+  return 25_000;
+}
+
 export function buildUpstreamApiUrl(
   backendOrigin: string,
   incomingRequestUrl: string,
 ): string | null {
   try {
     const incoming = new URL(incomingRequestUrl);
-    if (incoming.pathname !== '/api' && !incoming.pathname.startsWith('/api/')) {
+    if (!isAllowedProxyPath(incoming.pathname)) {
       return null;
     }
     return `${backendOrigin}${incoming.pathname}${incoming.search}`;

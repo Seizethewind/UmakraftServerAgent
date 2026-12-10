@@ -11,6 +11,18 @@ export interface ProcessedUpdateResult {
   replied?: boolean;
 }
 
+function formatTelegramUserName(user?: {
+  first_name?: string;
+  last_name?: string;
+  username?: string;
+}): string | undefined {
+  if (!user) return undefined;
+  const full = [user.first_name?.trim(), user.last_name?.trim()]
+    .filter(Boolean)
+    .join(' ');
+  return full || user.username?.trim() || undefined;
+}
+
 function toUpdateEvent(raw: TelegramRawUpdate): {
   event: TelegramUpdateEvent | null;
   callbackQueryId?: string;
@@ -23,6 +35,7 @@ function toUpdateEvent(raw: TelegramRawUpdate): {
         messageId: raw.callback_query.message.message_id,
         chatId: String(raw.callback_query.message.chat.id),
         fromUserId: String(raw.callback_query.from.id),
+        fromName: formatTelegramUserName(raw.callback_query.from),
         text: raw.callback_query.data,
         dateIso: new Date(raw.callback_query.message.date * 1000).toISOString(),
       },
@@ -40,6 +53,7 @@ function toUpdateEvent(raw: TelegramRawUpdate): {
       messageId: msg.message_id,
       chatId: String(msg.chat.id),
       fromUserId: String(msg.from.id),
+      fromName: formatTelegramUserName(msg.from),
       text: msg.text,
       dateIso: new Date(msg.date * 1000).toISOString(),
     },

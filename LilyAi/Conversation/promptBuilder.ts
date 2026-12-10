@@ -21,6 +21,25 @@ function buildChatMessages(ctx: TurnContext): ChatMessage[] {
   return history;
 }
 
+function formatChannelActivity(ctx: TurnContext): string {
+  const activity = ctx.channelActivity ?? [];
+  if (activity.length === 0) return '';
+  const lines = activity.map((t) => {
+    const label = t.senderName?.trim() || t.senderId;
+    return `- [${label}]: ${t.userText.slice(0, 90)}`;
+  });
+  return `Other members who spoke recently in this channel (separate people—do NOT continue their thread as the current speaker's):\n${lines.join('\n')}`;
+}
+
+function formatSpeakerRosterCard(ctx: TurnContext): string {
+  const entry = ctx.speakerRoster;
+  if (!entry) return '';
+  const trainerText = entry.trainerId
+    ? `Trainer ID: ${entry.trainerId}, IGN: ${entry.ingameName ?? 'pending MCP sync'}`
+    : 'Trainer ID: not linked yet (they can link in chat or with /link <trainerId>)';
+  return `[Active Speaker Roster] Discord: ${entry.discordUsername} (ID: ${entry.discordUserId}) | ${trainerText}.`;
+}
+
 function buildSystemPrompt(params: {
   ctx: TurnContext;
   policy: ConversationPolicy;
@@ -30,20 +49,31 @@ function buildSystemPrompt(params: {
   style: StyleProfile;
 }): string {
   const {ctx, policy, state, analysis, strategyMode, style} = params;
+  const speakerLabel = ctx.message.senderName?.trim() || ctx.message.senderId;
+  const otherMembersNote = formatChannelActivity(ctx);
   const facts =
     ctx.relevantFacts.length > 0
       ? ctx.relevantFacts.map((f) => `${f.key}=${f.value}`).join('; ')
       : '';
   const knowledge =
     ctx.relevantKnowledge.length > 0
-      ? ctx.relevantKnowledge.map((k) => `${k.title}: ${k.content.slice(0, 140)}`).join(' | ')
+      ? ctx.relevantKnowledge
+          .map((k) => {
+            const body = k.content.trim();
+            const excerpt = body.length > 1200 ? `${body.slice(0, 1200)}…` : body;
+            return `${k.title}: ${excerpt}`;
+          })
+          .join('\n\n')
       : '';
   const rules = ctx.personality.behaviorRules.join(' ');
   const isWarmCompanion =
     ctx.personality.tone === 'warm' || ctx.personality.tone === 'playful';
 
+  const speakerCard = formatSpeakerRosterCard(ctx);
   const lines = [
     `You are ${ctx.personality.name}, chatting naturally on ${ctx.message.channel}.`,
+    `Active speaker: ${speakerLabel} (account ID: ${ctx.message.senderId}, role: ${ctx.role.id}). Treat each member as a separate individual and address ${speakerLabel} directly when natural.`,
+    speakerCard,
     isWarmCompanion
       ? 'Personality: warm, playful friend who talks like a real person in chat—relaxed, curious, supportive, never stiff or robotic.'
       : `Persona: ${ctx.personality.roleTitle} (${ctx.personality.traits.join(', ')}).`,
@@ -52,12 +82,16 @@ function buildSystemPrompt(params: {
     'Never mention profile IDs, router status, turn counts, or command menus like /help unless the user explicitly asks.',
     rules ? `Rules: ${rules}` : '',
     analysis.emotion !== 'neutral'
-      ? `Mood cue: the user seems ${analysis.emotion}; respond with matching care (${strategyMode}).`
+      ? `Mood cue: ${speakerLabel} seems ${analysis.emotion}; respond with matching care (${strategyMode}).`
       : '',
-    state.activeTopic ? `Current topic: ${state.activeTopic}.` : '',
+    state.activeTopic ? `Current topic with ${speakerLabel}: ${state.activeTopic}.` : '',
+    otherMembersNote,
     `Principles: ${policy.principles.join(' ')} Avoid: ${policy.avoid.join(', ')}.`,
+    ctx.conversationSummary ? `[Conversation Summary]: ${ctx.conversationSummary}` : '',
     facts ? `Verified memory facts: ${facts}.` : '',
     knowledge ? `Relevant notes: ${knowledge}.` : '',
+    'For "memberlist", member lookups, or linking a Trainer ID in chat, use roster_list, roster_lookup, or roster_link_self.',
+    'When tools are provided, call read tools directly to fetch real data before answering instead of guessing; never claim a tool ran if it did not.',
     'Never invent facts, tool outputs, or past messages that were not actually shared.',
   ];
 

@@ -109,7 +109,7 @@ export interface McpBridge {
     serverId: string;
     discoveredCount: number;
     capabilities: ReadonlyArray<
-      Pick<McpCapability, 'serverId' | 'name' | 'description'>
+      Pick<McpCapability, 'serverId' | 'name' | 'description' | 'inputSchema'>
     >;
   }>;
   requestHttp: (

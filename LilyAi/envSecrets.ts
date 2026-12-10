@@ -21,6 +21,7 @@ const SECRET_DEFINITIONS: ReadonlyArray<{
   {key: 'LLM_API_KEY'},
   {key: 'LLM_MODEL'},
   {key: 'LLM_EMBEDDING_MODEL'},
+  {key: 'LLM_FALLBACK_MODELS'},
   {key: 'DISCORD_BOT_TOKEN'},
   {key: 'DISCORD_APPLICATION_ID'},
   {key: 'TELEGRAM_BOT_TOKEN'},
@@ -33,6 +34,7 @@ const SECRET_DEFINITIONS: ReadonlyArray<{
   {key: 'UMAKRAFT_MCP_URL', aliases: ['MCP_SERVER_URL', 'MCP_URL']},
   {key: 'UMAKRAFT_MCP_API_KEY', aliases: ['MCP_API_KEY', 'MCP_TOKEN']},
   {key: 'LILYAI_CRYPTO_KEY'},
+  {key: 'LILYAI_GATEWAY_KEY'},
   {key: 'LILYAI_DATA_DIR'},
   {key: 'LILYAI_OPERATOR_IDS'},
 ];

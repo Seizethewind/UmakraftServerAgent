@@ -1,27 +1,23 @@
-import type {
-  BehaviorAction,
-  BehaviorEngine,
-  PendingConfirmation,
-} from '../Behavior/index.ts';
+import type {McpSecretSyncer} from '../../Mcp/index.ts';
+import type {ToolRegistry} from '../../Tools/index.ts';
+import type {BehaviorAction, BehaviorEngine, PendingConfirmation} from '../Behavior/index.ts';
 import {buildTurnContext} from '../Context/index.ts';
 import type {ConversationEngine} from '../Conversation/index.ts';
 import type {KnowledgeEntry, KnowledgeStore} from '../Knowledge/index.ts';
 import type {LearningStore} from '../Learning/index.ts';
-import type {MemoryFact, MemoryStore} from '../Memory/index.ts';
+import type {MemoryFact, MemoryStore, RollingSummaryStore} from '../Memory/index.ts';
 import type {ModelRouter} from '../ModelRouter/index.ts';
 import type {PersonalityManager} from '../Personality/index.ts';
 import {buildSystemPromptSnapshot} from '../Prompts/index.ts';
 import {composeResponse} from '../Response/index.ts';
 import type {RoleId, RoleManager, RoleProfile} from '../Role/index.ts';
+import type {RosterStore, RosterSyncService} from '../Roster/index.ts';
 import type {ExtendedLilyAiRouter} from '../Router/index.ts';
 import type {TaskManager} from '../Task/index.ts';
 import type {TopicClassifier, TopicId} from '../Topic/index.ts';
 import type {NormalizedMessage, RouteResponse, RouteRule} from '../types.ts';
 import {handleBuiltInAgentCommand} from './agentCommands.ts';
-import {
-  runConversationalTurn,
-  type ConversationTrace,
-} from './agentConversationFlow.ts';
+import {runConversationalTurn, type ConversationTrace} from './agentConversationFlow.ts';
 import {handleConfirmationTurn, handleMatchedRouteTurn} from './agentRouteFlow.ts';
 
 export interface AgentCoreDeps {
@@ -36,20 +32,16 @@ export interface AgentCoreDeps {
   behavior: BehaviorEngine;
   modelRouter: ModelRouter;
   conversation?: ConversationEngine;
+  tools?: ToolRegistry;
+  mcpSync?: McpSecretSyncer;
+  roster?: RosterStore;
+  rosterSync?: RosterSyncService;
+  summaries?: RollingSummaryStore;
+  onTurnRecorded?: (message: NormalizedMessage) => void;
   isWriteAction?: (rule: RouteRule, effectiveToolName: string) => boolean;
-  authorizeTool?: (
-    role: RoleProfile,
-    toolName: string,
-    message: NormalizedMessage,
-  ) => string | null;
-  executeConfirmedTool?: (
-    pending: PendingConfirmation,
-    message: NormalizedMessage,
-  ) => Promise<RouteResponse>;
-  hybridRecall?: (query: string) => Promise<{
-    facts: MemoryFact[];
-    knowledge: KnowledgeEntry[];
-  }>;
+  authorizeTool?: (role: RoleProfile, toolName: string, message: NormalizedMessage) => string | null;
+  executeConfirmedTool?: (pending: PendingConfirmation, message: NormalizedMessage) => Promise<RouteResponse>;
+  hybridRecall?: (query: string) => Promise<{facts: MemoryFact[]; knowledge: KnowledgeEntry[]}>;
 }
 
 export interface AgentTrace {
@@ -89,28 +81,31 @@ export function createAgentCore(deps: AgentCoreDeps): AgentCore {
     conversation,
   } = deps;
 
-  async function processMessage(
-    message: NormalizedMessage,
-  ): Promise<AgentProcessResult> {
+  async function processMessage(message: NormalizedMessage): Promise<AgentProcessResult> {
+    if (deps.roster && message.channel === 'discord') {
+      deps.roster.recordIncomingMember({
+        discordUserId: message.senderId,
+        discordUsername: message.senderName,
+        guildId: typeof message.metadata?.guildId === 'string' ? message.metadata.guildId : undefined,
+        timestamp: message.timestamp,
+      });
+    }
     const role = roles.resolveRole(message);
     const topicMatch = topics.classify(message);
     const activeProfile = personality.getProfile();
     const recalled = deps.hybridRecall
       ? await deps.hybridRecall(message.text)
-      : {
-          facts: memory.recallFacts(message.text),
-          knowledge: knowledge.searchDocuments(message.text, 3),
-        };
+      : {facts: memory.recallFacts(message.text), knowledge: knowledge.searchDocuments(message.text, 3)};
     const ctx = buildTurnContext({
-      message,
-      role,
-      topic: topicMatch,
-      personality: activeProfile,
-      recentTurns: memory.getRecentTurns(message.conversationId, 6),
-      relevantFacts: recalled.facts,
-      relevantKnowledge: recalled.knowledge,
+      message, role, topic: topicMatch, personality: activeProfile,
+      recentTurns: memory.getRecentTurns(message.conversationId, 6, message.senderId),
+      channelActivity: memory.getRecentTurns(message.conversationId, 10).filter((t) => t.senderId !== message.senderId).slice(-4),
+      relevantFacts: recalled.facts, relevantKnowledge: recalled.knowledge,
       preferences: learning.getAllPreferences(),
       activeTasks: tasks.listTasks('in_progress').concat(tasks.listTasks('queued')),
+      speakerRoster: deps.roster?.getMember(message.senderId),
+      rosterStats: deps.roster?.getStats(),
+      conversationSummary: deps.summaries?.getSummary(message.conversationId, message.senderId)?.summaryText,
     });
 
     let behaviorAction: BehaviorAction = 'proceed';
@@ -140,24 +135,25 @@ export function createAgentCore(deps: AgentCoreDeps): AgentCore {
           behaviorAction = routed.behaviorAction;
           routeMatched = routed.routeMatched;
         } else {
-          const builtIn = handleBuiltInAgentCommand(ctx, {
-            memory,
-            personality,
-            tasks,
-            knowledge,
-            learning,
+          const builtIn = await handleBuiltInAgentCommand(ctx, {
+            memory, personality, tasks, knowledge, learning,
+            roster: deps.roster, rosterSync: deps.rosterSync, mcpSync: deps.mcpSync, tools: deps.tools,
           });
-          if (builtIn) {
-            response = builtIn;
-          } else {
+          if (builtIn) { response = builtIn; } else {
             const turnResult = await runConversationalTurn({
               ctx,
               modelRouter,
               learning,
               conversation,
+              tools: deps.tools,
+              mcpSync: deps.mcpSync,
+              behavior,
+              roles,
+              authorizeTool: deps.authorizeTool,
             });
             response = turnResult.response;
             modelProvider = turnResult.modelProvider;
+            behaviorAction = turnResult.behaviorAction ?? behaviorAction;
             conversationTrace = turnResult.conversationTrace;
           }
         }
@@ -168,11 +164,13 @@ export function createAgentCore(deps: AgentCoreDeps): AgentCore {
       channel: message.channel,
       conversationId: message.conversationId,
       senderId: message.senderId,
+      senderName: message.senderName,
       userText: message.text,
       replyText: response.replyText,
       topic: conversationTrace?.activeTopic ?? topicMatch.topic,
       timestamp: message.timestamp,
     });
+    deps.onTurnRecorded?.(message);
 
     return {
       response,

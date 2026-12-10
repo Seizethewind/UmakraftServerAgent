@@ -1,3 +1,5 @@
+import type {McpSecretSyncer} from '../../Mcp/index.ts';
+import type {ToolRegistry} from '../../Tools/index.ts';
 import type {TurnContext} from '../Context/index.ts';
 import type {KnowledgeStore} from '../Knowledge/index.ts';
 import type {LearningStore} from '../Learning/index.ts';
@@ -5,6 +7,11 @@ import type {MemoryStore} from '../Memory/index.ts';
 import type {PersonalityManager} from '../Personality/index.ts';
 import {buildHelpPrompt} from '../Prompts/index.ts';
 import {composeResponse} from '../Response/index.ts';
+import {
+  handleRosterAgentCommand,
+  type RosterStore,
+  type RosterSyncService,
+} from '../Roster/index.ts';
 import type {TaskManager} from '../Task/index.ts';
 import type {RouteResponse} from '../types.ts';
 
@@ -14,6 +21,10 @@ export interface BuiltInCommandDeps {
   tasks: TaskManager;
   knowledge: KnowledgeStore;
   learning: LearningStore;
+  roster?: RosterStore;
+  rosterSync?: RosterSyncService;
+  mcpSync?: McpSecretSyncer;
+  tools?: ToolRegistry;
 }
 
 function requireMutation(ctx: TurnContext, action: string): RouteResponse | null {
@@ -27,10 +38,12 @@ function requireMutation(ctx: TurnContext, action: string): RouteResponse | null
   return null;
 }
 
-export function handleBuiltInAgentCommand(
+export async function handleBuiltInAgentCommand(
   ctx: TurnContext,
   deps: BuiltInCommandDeps,
-): RouteResponse | null {
+): Promise<RouteResponse | null> {
+  const rosterReply = await handleRosterAgentCommand(ctx, deps);
+  if (rosterReply) return rosterReply;
   const trimmed = ctx.message.text.trim();
   const lower = trimmed.toLowerCase();
 

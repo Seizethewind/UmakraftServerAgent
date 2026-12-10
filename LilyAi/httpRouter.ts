@@ -8,13 +8,22 @@ import type {
   UsageLogStore,
 } from './Database/index.ts';
 import {getSystemSecretsStatus} from './envSecrets.ts';
+import {mountLilyAiCodingAgentRoutes} from './httpCodingAgentRoutes.ts';
 import {mountLilyAiAssistantRoutes} from './httpAssistantRoutes.ts';
 import {mountLilyAiConversationRoutes} from './httpConversationRoutes.ts';
+import {mountLilyAiDocsRoutes} from './httpDocsRoutes.ts';
 import {mountLilyAiPersistenceRoutes} from './httpPersistenceRoutes.ts';
+import {mountLilyAiRosterRoutes} from './httpRosterRoutes.ts';
 import {getBodyObject, mountLilyAiStateRoutes} from './httpStateRoutes.ts';
+import {mountLilyAiSummaryRoutes} from './httpSummaryRoutes.ts';
+import {mountLilyAiGatewayKeyRoutes, type ApiKeyStore, type GatewayRuntime} from './Gateway/index.ts';
+import type {McpBridge, McpSecretSyncer} from '../Mcp/index.ts';
+import type {ToolRegistry} from '../Tools/index.ts';
+import type {UnverifiedDocsStore} from './Docs/index.ts';
+import type {RosterStore, RosterSyncService} from './Roster/index.ts';
 import type {KnowledgeStore} from './Knowledge/index.ts';
 import type {LearningStore} from './Learning/index.ts';
-import type {MemoryStore} from './Memory/index.ts';
+import type {MemoryStore, RollingSummaryStore} from './Memory/index.ts';
 import type {ModelRouter} from './ModelRouter/index.ts';
 import type {PersonalityManager} from './Personality/index.ts';
 import type {RoleManager} from './Role/index.ts';
@@ -38,6 +47,15 @@ export interface LilyAiHttpDeps {
   persistence?: PersistenceTracker;
   usageLogs?: UsageLogStore;
   localSnapshotReaders?: LocalSnapshotReaders;
+  roster?: RosterStore;
+  rosterSync?: RosterSyncService;
+  summaries?: RollingSummaryStore;
+  unverifiedDocs?: UnverifiedDocsStore;
+  mcp?: McpBridge;
+  mcpSync?: McpSecretSyncer;
+  tools?: ToolRegistry;
+  apiKeys?: ApiKeyStore;
+  gateway?: GatewayRuntime;
 }
 
 const VALID_CHANNELS = new Set<ChannelName>(['discord', 'telegram', 'http']);
@@ -60,6 +78,15 @@ export function createLilyAiExpressRouter(deps: LilyAiHttpDeps): Router {
     persistence,
     usageLogs,
     localSnapshotReaders,
+    roster,
+    rosterSync,
+    summaries,
+    unverifiedDocs,
+    mcp,
+    mcpSync,
+    tools,
+    apiKeys,
+    gateway,
   } = deps;
 
   http.get('/status', (_req, res) => {
@@ -127,8 +154,10 @@ export function createLilyAiExpressRouter(deps: LilyAiHttpDeps): Router {
     learning,
     behavior,
     modelRouter,
+    persistence,
   });
-  mountLilyAiConversationRoutes(http, {conversation, learning, modelRouter});
+  mountLilyAiConversationRoutes(http, {conversation, learning, modelRouter, summaries});
+  mountLilyAiSummaryRoutes(http, {summaries, memory, modelRouter});
   mountLilyAiPersistenceRoutes(http, {
     persistence,
     usageLogs,
@@ -137,6 +166,14 @@ export function createLilyAiExpressRouter(deps: LilyAiHttpDeps): Router {
     memory,
     learning,
   });
+  mountLilyAiRosterRoutes(http, {roster, rosterSync, mcpSync, tools});
+  mountLilyAiDocsRoutes(http, {unverifiedDocs, knowledge, modelRouter, persistence});
+  mountLilyAiGatewayKeyRoutes(http, {
+    apiKeys: apiKeys ?? gateway?.apiKeys,
+    resilience: gateway?.resilience,
+    modelRouter,
+  });
+  mountLilyAiCodingAgentRoutes(http, {mcp, mcpSync, modelRouter, knowledge, persistence, usageLogs, gateway});
 
   http.get('/roles', (_req, res) => {
     res.json({ok: true, data: roles.listRoles()});

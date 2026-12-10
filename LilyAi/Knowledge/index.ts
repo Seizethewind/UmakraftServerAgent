@@ -4,4 +4,6 @@ export type {
   KnowledgeEntry,
   KnowledgeStore,
   KnowledgeStoreOptions,
+  KnowledgeWriteOptions,
+  UpdateKnowledgeInput,
 } from './knowledgeStore.ts';

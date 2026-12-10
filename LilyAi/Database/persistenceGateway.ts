@@ -16,6 +16,9 @@ import {
   searchMemoryFactsHybrid,
   type HybridSearchHit,
 } from './neonMemoryRepo.ts';
+import {loadRosterFromNeon} from './neonRosterRepo.ts';
+import {loadSummariesFromNeon} from './neonSummaryRepo.ts';
+import {loadUnverifiedDocsFromNeon} from './neonUnverifiedDocsRepo.ts';
 import {isCryptoKeyConfigured} from './secretCipher.ts';
 
 export type PersistenceDriverMode = 'neon' | 'json' | 'memory';
@@ -160,13 +163,15 @@ export class PersistenceTracker {
         ...baseLocal,
       };
     }
-    const [mem, know, rest, evals] = await Promise.all([
+    const [mem, know, rest, evals, roster, memorySummaries, unverifiedDocs] = await Promise.all([
       loadMemoryFromNeon(this.bundle.db, 5000),
       loadKnowledgeFromNeon(this.bundle.db),
       loadAllStateFromNeon(this.bundle.db),
       queryEvaluationsFromNeon(this.bundle.db, 1000, 0),
+      loadRosterFromNeon(this.bundle.db),
+      loadSummariesFromNeon(this.bundle.db),
+      loadUnverifiedDocsFromNeon(this.bundle.db),
     ]);
-
     return {
       exportedAt: new Date().toISOString(),
       driver: 'neon',
@@ -174,19 +179,14 @@ export class PersistenceTracker {
       memory: mem,
       knowledge: know,
       dialogueStates: rest.dialogueStates,
-      learning: {
-        preferences: rest.preferences,
-        feedback: rest.feedback,
-        evaluations: evals.evaluations,
-        totalEvaluations: evals.total,
-      },
+      learning: {preferences: rest.preferences, feedback: rest.feedback, evaluations: evals.evaluations, totalEvaluations: evals.total},
       tasks: rest.tasks,
-      personality: {
-        activeProfileId: rest.activeProfileId ?? 'lily',
-        profiles: rest.profiles,
-      },
+      personality: {activeProfileId: rest.activeProfileId ?? 'lily', profiles: rest.profiles},
       conversationPolicy: rest.conversationPolicy ?? baseLocal.conversationPolicy,
       mcpServers: baseLocal.mcpServers,
+      memberRoster: roster,
+      memorySummaries,
+      unverifiedDocs,
     };
   }
 }

@@ -23,6 +23,7 @@ export function createDiscordAdapter(
       id: event.messageId,
       channel: 'discord',
       senderId: event.authorId,
+      senderName: event.authorName,
       conversationId: event.channelId,
       text: event.content.trim(),
       timestamp: event.createdAt,

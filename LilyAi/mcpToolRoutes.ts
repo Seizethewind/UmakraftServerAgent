@@ -21,14 +21,14 @@ export function assertMcpToolAuthorized(
   if (meta?.source !== 'mcp') {
     return;
   }
-  if (role.id !== 'owner' && role.id !== 'operator') {
+  if (role.id === 'guest') {
     throw new Error(
       `Role "${role.id}" is not permitted to invoke MCP tool "${toolName}".`,
     );
   }
-  if (meta.accessLevel === 'write' && role.id !== 'owner') {
+  if (meta.accessLevel === 'write' && role.id !== 'owner' && role.id !== 'operator') {
     throw new Error(
-      `Role "${role.id}" cannot run write MCP tool "${toolName}"; owner role required.`,
+      `Role "${role.id}" cannot run write MCP tool "${toolName}"; owner or operator role required.`,
     );
   }
 }
@@ -72,7 +72,7 @@ export function registerLilyAiToolRoutes(deps: LilyAiToolRoutesDeps): void {
   if (!tools.list().some((t) => t.name === 'mcp.sync')) {
     tools.register({
       name: 'mcp.sync',
-      description: 'Sync remote MCP server and 30 tools from configured secrets.',
+      description: 'Sync remote MCP server and discover its tools from configured secrets.',
       accessLevel: 'write',
       source: 'local',
       execute: async () => {

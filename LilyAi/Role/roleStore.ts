@@ -71,6 +71,7 @@ export function createRoleManager(
     const ownerSet = new Set([
       ...staticOwners,
       ...parseEnvIdList(options.ownerIdsEnvVar),
+      ...parseEnvIdList('DISCORD_OWNER_IDS'),
     ]);
     const operatorSet = new Set([
       ...staticOperators,

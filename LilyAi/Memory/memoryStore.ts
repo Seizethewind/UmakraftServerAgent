@@ -5,6 +5,7 @@ export interface MemoryTurn {
   channel: ChannelName;
   conversationId: string;
   senderId: string;
+  senderName?: string;
   userText: string;
   replyText: string;
   topic: string;
@@ -38,7 +39,7 @@ export interface MemoryStoreOptions {
 export interface MemoryStore {
   hydrate: (data: {turns: MemoryTurn[]; facts: MemoryFact[]}) => void;
   recordTurn: (turn: MemoryTurn) => void;
-  getRecentTurns: (conversationId: string, limit?: number) => MemoryTurn[];
+  getRecentTurns: (conversationId: string, limit?: number, senderId?: string) => MemoryTurn[];
   rememberFact: (key: string, value: string) => MemoryFact;
   recallFacts: (query?: string) => MemoryFact[];
   forgetFact: (key: string) => boolean;
@@ -91,9 +92,17 @@ export function createMemoryStore(
     options.hooks?.onRecordTurn?.(turn);
   }
 
-  function getRecentTurns(conversationId: string, limit = 8): MemoryTurn[] {
+  function getRecentTurns(
+    conversationId: string,
+    limit = 8,
+    senderId?: string,
+  ): MemoryTurn[] {
     return state.turns
-      .filter((t) => t.conversationId === conversationId)
+      .filter(
+        (t) =>
+          t.conversationId === conversationId &&
+          (senderId === undefined || t.senderId === senderId),
+      )
       .slice(-limit);
   }
 

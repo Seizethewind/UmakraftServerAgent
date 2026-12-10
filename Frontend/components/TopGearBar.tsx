@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {Activity, Home, RefreshCw, Settings} from 'lucide-react';
+import {Activity, Code2, FileText, Home, KeyRound, RefreshCw, Settings, Users} from 'lucide-react';
 import type {AppView} from '../types/system.ts';
 import {
   CrossedWrenchesIcon,
@@ -17,6 +17,10 @@ interface TopGearBarProps {
 const MENU_ITEMS: ReadonlyArray<{id: AppView; label: string}> = [
   {id: 'home', label: 'Home'},
   {id: 'monitor', label: 'Live Monitor'},
+  {id: 'roster', label: 'Member Roster'},
+  {id: 'docs', label: 'Docs'},
+  {id: 'keys', label: 'API Keys'},
+  {id: 'coding-agent', label: 'Coding Agent'},
   {id: 'webchat', label: 'WebChat'},
   {id: 'config', label: 'Config'},
   {id: 'settings', label: 'Settings'},
@@ -24,6 +28,10 @@ const MENU_ITEMS: ReadonlyArray<{id: AppView; label: string}> = [
 
 function MenuItemIcon({id}: {id: AppView}) {
   if (id === 'monitor') return <Activity className="h-5 w-5 text-emerald-400 shrink-0" aria-hidden="true" />;
+  if (id === 'roster') return <Users className="h-5 w-5 text-sky-400 shrink-0" aria-hidden="true" />;
+  if (id === 'docs') return <FileText className="h-5 w-5 text-amber-400 shrink-0" aria-hidden="true" />;
+  if (id === 'keys') return <KeyRound className="h-5 w-5 text-blue-400 shrink-0" aria-hidden="true" />;
+  if (id === 'coding-agent') return <Code2 className="h-5 w-5 text-blue-400 shrink-0" aria-hidden="true" />;
   if (id === 'webchat') return <WebChatCloudIcon className="h-6 w-6 text-blue-400 shrink-0" />;
   if (id === 'config') return <CrossedWrenchesIcon className="h-6 w-6 text-slate-200 shrink-0" />;
   if (id === 'settings') return <Settings className="h-5 w-5 text-slate-200 shrink-0" aria-hidden="true" />;

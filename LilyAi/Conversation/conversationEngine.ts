@@ -39,6 +39,11 @@ export interface ConversationEngine {
   updatePolicy: (patch: Partial<ConversationPolicy>) => ConversationPolicy;
 }
 
+function resolveSpeakerKey(ctx: TurnContext): string {
+  const sender = ctx.message.senderId.trim();
+  return sender ? `${ctx.message.conversationId}::member:${sender}` : ctx.message.conversationId;
+}
+
 export function createConversationEngine(
   options: ConversationEngineOptions = {},
 ): ConversationEngine {
@@ -52,7 +57,8 @@ export function createConversationEngine(
   });
 
   function planTurn(ctx: TurnContext): ConversationPlan {
-    const existingState = stateManager.getState(ctx.message.conversationId);
+    const key = resolveSpeakerKey(ctx);
+    const existingState = stateManager.getState(key);
     const analysis = analyzeConversationInput({
       text: ctx.message.text,
       topicMatch: ctx.topic,
@@ -60,7 +66,7 @@ export function createConversationEngine(
       dialogueState: existingState,
       profileId: ctx.personality.id,
     });
-    const nextState = stateManager.advanceUserTurn(ctx.message.conversationId, analysis);
+    const nextState = stateManager.advanceUserTurn(key, analysis);
     return buildConversationPlan({
       ctx,
       policy: policyStore.getPolicy(),
@@ -74,11 +80,33 @@ export function createConversationEngine(
     plan: ConversationPlan,
     replyText: string,
   ): {state: DialogueState; evaluation: ConversationEvaluation} {
+    const key = resolveSpeakerKey(ctx);
     const updatedState =
-      stateManager.recordAssistantTurn(ctx.message.conversationId, replyText) ??
+      stateManager.recordAssistantTurn(key, replyText) ??
       plan.state;
     const evaluation = evaluateConversationTurn({ctx, plan, replyText});
     return {state: updatedState, evaluation};
+  }
+
+  function getState(conversationId: string): DialogueState | undefined {
+    const exact = stateManager.getState(conversationId);
+    if (exact) return exact;
+    const prefix = `${conversationId}::member:`;
+    return stateManager
+      .listStates()
+      .filter((s) => s.conversationId.startsWith(prefix))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+  }
+
+  function clearState(conversationId: string): boolean {
+    let cleared = stateManager.clearState(conversationId);
+    const prefix = `${conversationId}::member:`;
+    for (const s of stateManager.listStates()) {
+      if (s.conversationId.startsWith(prefix)) {
+        cleared = stateManager.clearState(s.conversationId) || cleared;
+      }
+    }
+    return cleared;
   }
 
   return {
@@ -88,9 +116,9 @@ export function createConversationEngine(
     },
     planTurn,
     completeTurn,
-    getState: stateManager.getState,
+    getState,
     listStates: stateManager.listStates,
-    clearState: stateManager.clearState,
+    clearState,
     getPolicy: policyStore.getPolicy,
     updatePolicy: policyStore.updatePolicy,
   };

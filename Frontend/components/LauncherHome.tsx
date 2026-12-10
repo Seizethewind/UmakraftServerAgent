@@ -1,4 +1,4 @@
-import {Activity, CheckCircle2, ChevronRight, Settings} from 'lucide-react';
+import {Activity, CheckCircle2, ChevronRight, Settings, Users} from 'lucide-react';
 import type {AppView} from '../types/system.ts';
 import {
   CrossedWrenchesIcon,
@@ -78,7 +78,7 @@ export function LauncherHome({
         </div>
       </div>
 
-      <nav aria-label="Bottom LilyAi menu" className="mt-10 flex w-full justify-center">
+      <nav aria-label="Bottom LilyAi menu" className="mt-10 flex w-full flex-wrap justify-center gap-3">
         <button
           type="button"
           onClick={() => onNavigate('monitor')}
@@ -93,6 +93,16 @@ export function LauncherHome({
             <Activity className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>Live Monitor</span>
           </span>
+          <ChevronRight className="h-4 w-4 text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-300" aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('roster')}
+          className="group flex min-h-[48px] items-center gap-2.5 rounded-2xl border border-slate-800 bg-slate-900/95 px-5 py-2.5 shadow-lg shadow-black/40 transition-all duration-150 hover:border-blue-500/70 hover:bg-slate-800 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer"
+        >
+          <Users className="h-4 w-4 text-sky-400 shrink-0" aria-hidden="true" />
+          <span className="text-sm font-semibold tracking-tight text-slate-100">Member Roster</span>
           <ChevronRight className="h-4 w-4 text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-300" aria-hidden="true" />
         </button>
       </nav>

@@ -49,6 +49,38 @@ export type {
 } from './secretProbe.ts';
 export {createLilyAiExpressRouter} from './httpRouter.ts';
 export type {LilyAiHttpDeps} from './httpRouter.ts';
+export {createApiKeyStore, createGatewayExpressRouter, createGatewayRuntime, UpstreamGatewayError} from './Gateway/index.ts';
+export type {
+  ApiKeyScope, ApiKeyStatus, ApiKeyStore, CreateApiKeyInput, CreateApiKeyResult,
+  GatewayResilienceSnapshot, GatewayRuntime, ModelHealthStatus, OpenAiGatewayDeps,
+  PlatformApiKeyView, RouterResilienceConfig, VerifiedApiKeyIdentity,
+} from './Gateway/index.ts';
+export {
+  MAX_UPLOAD_BYTES,
+  createUnverifiedDocsStore,
+  deriveTitleFromFilename,
+  extractDocumentText,
+  normalizeExtractedText,
+  resolveDocSourceType,
+  rewriteDocumentSectionBySection,
+  splitTextIntoChunks,
+} from './Docs/index.ts';
+export type {
+  CreateUnverifiedDocInput,
+  DocSourceType,
+  ExtractDocInput,
+  ExtractedDocument,
+  RewriteDocumentParams,
+  RewriteDocumentResult,
+  RewriteProgress,
+  UnverifiedDoc,
+  UnverifiedDocStatus,
+  UnverifiedDocView,
+  UnverifiedDocsHooks,
+  UnverifiedDocsStore,
+  UnverifiedDocsStoreOptions,
+  UpdateUnverifiedDocInput,
+} from './Docs/index.ts';
 export {createKnowledgeStore} from './Knowledge/index.ts';
 export type {
   AddKnowledgeInput,
@@ -66,12 +98,22 @@ export type {
   RecordEvalInput,
   RecordFeedbackInput,
 } from './Learning/index.ts';
-export {createMemoryStore} from './Memory/index.ts';
+export {
+  buildDeterministicSummary,
+  buildSummaryKey,
+  createMemoryStore,
+  createRollingSummaryStore,
+  summarizeOverflowTurns,
+} from './Memory/index.ts';
 export type {
   MemoryFact,
   MemoryStore,
   MemoryStoreOptions,
   MemoryTurn,
+  RollingMemorySummary,
+  RollingSummaryStore,
+  RollingSummaryStoreHooks,
+  RollingSummaryStoreOptions,
 } from './Memory/index.ts';
 export {
   createGeminiProvider,
@@ -105,6 +147,17 @@ export type {
   RoleManagerOptions,
   RoleProfile,
 } from './Role/index.ts';
+export {
+  ROSTER_SYNC_INTERVAL_MS,
+  createRosterStore,
+  createRosterSyncService,
+  type RosterLinkSource,
+  type RosterMemberEntry,
+  type RosterStats,
+  type RosterStore,
+  type RosterSyncReport,
+  type RosterSyncService,
+} from './Roster/index.ts';
 export {createRouter} from './Router/index.ts';
 export type {ExtendedLilyAiRouter} from './Router/index.ts';
 export {createTaskManager} from './Task/index.ts';

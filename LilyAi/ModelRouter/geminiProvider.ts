@@ -1,9 +1,6 @@
 import {GoogleGenAI} from '@google/genai';
-import type {
-  ModelProvider,
-  ModelProviderInput,
-  ModelProviderOutput,
-} from './modelRouter.ts';
+import type {ModelProvider, ModelProviderInput, ModelProviderOutput} from './modelRouter.ts';
+import type {LlmChatMessage, LlmToolCall} from './toolTypes.ts';
 
 export interface GeminiProviderOptions {
   id?: string;
@@ -13,6 +10,24 @@ export interface GeminiProviderOptions {
 }
 
 const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
+
+function toGeminiContents(history: LlmChatMessage[]) {
+  return history.map((m) => {
+    if (m.role === 'tool') {
+      return {
+        role: 'user',
+        parts: [{functionResponse: {name: m.name, response: {output: m.content}}}],
+      };
+    }
+    if (m.role === 'assistant' && m.toolCalls && m.toolCalls.length > 0) {
+      return {
+        role: 'model',
+        parts: m.toolCalls.map((tc) => ({functionCall: {name: tc.name, args: tc.arguments}})),
+      };
+    }
+    return {role: m.role === 'assistant' ? 'model' : 'user', parts: [{text: m.content}]};
+  });
+}
 
 export function createGeminiProvider(
   options: GeminiProviderOptions = {},
@@ -27,8 +42,7 @@ export function createGeminiProvider(
 
   function readConfig() {
     const apiKey = (process.env[apiKeyEnvVar] ?? '').trim();
-    const modelName =
-      (process.env[modelEnvVar] ?? fallbackModel).trim() || fallbackModel;
+    const modelName = (process.env[modelEnvVar] ?? fallbackModel).trim() || fallbackModel;
     return {apiKey, modelName};
   }
 
@@ -37,11 +51,7 @@ export function createGeminiProvider(
       cachedKey = apiKey;
       cachedClient = new GoogleGenAI({
         apiKey,
-        httpOptions: {
-          headers: {
-            'User-Agent': 'aistudio-build',
-          },
-        },
+        httpOptions: {headers: {'User-Agent': 'aistudio-build'}},
       });
     }
     return cachedClient;
@@ -51,44 +61,65 @@ export function createGeminiProvider(
     return Boolean(readConfig().apiKey);
   }
 
-  async function generate(
-    input: ModelProviderInput,
-  ): Promise<ModelProviderOutput> {
+  async function generate(input: ModelProviderInput): Promise<ModelProviderOutput> {
     const {apiKey, modelName} = readConfig();
-    if (!apiKey) {
-      throw new Error(`Gemini API key is not configured in ${apiKeyEnvVar}.`);
-    }
+    if (!apiKey) throw new Error(`Gemini API key is not configured in ${apiKeyEnvVar}.`);
 
     const plan = input.conversationPlan;
     const systemContent =
+      input.systemPromptOverride ??
       plan?.systemPrompt ??
       `You are ${input.context.personality.name}, a warm, playful friend chatting naturally.`;
-    const contents =
-      plan?.chatMessages && plan.chatMessages.length > 0
-        ? plan.chatMessages.map((m) => ({
-            role: m.role === 'assistant' ? 'model' : 'user',
-            parts: [{text: m.content}],
-          }))
-        : plan?.userPrompt ?? input.context.message.text;
+    const history: LlmChatMessage[] =
+      input.messagesOverride && input.messagesOverride.length > 0
+        ? input.messagesOverride
+        : plan?.chatMessages && plan.chatMessages.length > 0
+          ? plan.chatMessages
+          : [{role: 'user', content: plan?.userPrompt ?? input.context.message.text}];
 
-    const ai = getClient(apiKey);
-    const response = await ai.models.generateContent({
+    const config: Record<string, unknown> = {systemInstruction: systemContent};
+    if (input.temperature !== undefined) {
+      config.temperature = input.temperature;
+    }
+    if (input.timeoutMs !== undefined && input.timeoutMs > 0) {
+      config.abortSignal = AbortSignal.timeout(input.timeoutMs);
+    }
+    if (input.tools && input.tools.length > 0) {
+      config.tools = [
+        {
+          functionDeclarations: input.tools.map((t) => ({
+            name: t.name,
+            description: t.description,
+            parametersJsonSchema: t.parameters,
+          })),
+        },
+      ];
+    }
+
+    const response = await getClient(apiKey).models.generateContent({
       model: modelName,
-      contents,
-      config: {
-        systemInstruction: systemContent,
-      },
+      contents: toGeminiContents(history),
+      config,
     });
 
-    const text = response.text?.trim();
-    if (!text) {
-      throw new Error('Gemini API returned an empty response.');
-    }
+    const toolCalls: LlmToolCall[] | undefined = response.functionCalls?.length
+      ? response.functionCalls
+          .filter((fc): fc is {name: string; id?: string; args?: Record<string, unknown>} => Boolean(fc.name))
+          .map((fc, idx) => ({
+            id: fc.id ?? `gfc-${idx + 1}`,
+            name: fc.name,
+            arguments: fc.args ?? {},
+          }))
+      : undefined;
+
+    const text = response.text?.trim() ?? '';
+    if (!text && !toolCalls?.length) throw new Error('Gemini API returned an empty response.');
 
     return {
       text,
       providerId: id,
       modelName,
+      toolCalls,
       usage: {
         promptTokens: Math.max(0, Number(response.usageMetadata?.promptTokenCount ?? 0) || 0),
         completionTokens: Math.max(0, Number(response.usageMetadata?.candidatesTokenCount ?? 0) || 0),

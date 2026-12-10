@@ -2,8 +2,12 @@ import type {McpBridge} from '../../Mcp/types.ts';
 import type {ConversationEngine} from '../Conversation/conversationEngine.ts';
 import type {KnowledgeStore} from '../Knowledge/knowledgeStore.ts';
 import type {LearningStore} from '../Learning/learningStore.ts';
-import type {MemoryStore} from '../Memory/memoryStore.ts';
+import type {MemoryStore, RollingSummaryStore} from '../Memory/index.ts';
 import type {PersonalityManager} from '../Personality/personalityStore.ts';
+import type {RosterStore} from '../Roster/types.ts';
+import type {UnverifiedDocsStore} from '../Docs/unverifiedDocsStore.ts';
+import type {ApiKeyStore} from '../Gateway/types.ts';
+import type {RouterResilienceStore} from '../Gateway/resilienceTypes.ts';
 import type {TaskManager} from '../Task/taskStore.ts';
 import type {HybridSearchHit} from './neonMemoryRepo.ts';
 import type {LocalSnapshotReaders} from './persistenceGateway.ts';
@@ -11,6 +15,7 @@ import type {UsageLogStore} from './usageAnalytics.ts';
 
 export interface LilyCoreStores {
   memory: MemoryStore;
+  summaries?: RollingSummaryStore;
   knowledge: KnowledgeStore;
   learning: LearningStore;
   tasks: TaskManager;
@@ -18,6 +23,10 @@ export interface LilyCoreStores {
   conversation: ConversationEngine;
   mcp: McpBridge;
   usageLogs?: UsageLogStore;
+  roster?: RosterStore;
+  unverifiedDocs?: UnverifiedDocsStore;
+  apiKeys?: ApiKeyStore;
+  resilience?: RouterResilienceStore;
 }
 
 export function buildLocalSnapshotReaders(
@@ -38,6 +47,9 @@ export function buildLocalSnapshotReaders(
         tasks: stores.tasks.getStats().total,
         personalityProfiles: stores.personality.listProfiles().length,
         mcpServers: stores.mcp.listServers().length,
+        memberRoster: stores.roster?.getStats().total ?? 0,
+        unverifiedDocs: stores.unverifiedDocs?.getStats().total ?? 0,
+        platformApiKeys: stores.apiKeys?.listRecords().length ?? 0,
       };
     },
     searchLocal: (query: string, limit: number): HybridSearchHit[] => {
@@ -82,6 +94,10 @@ export function buildLocalSnapshotReaders(
       },
       conversationPolicy: stores.conversation.getPolicy(),
       mcpServers: stores.mcp.listServers(),
+      memberRoster: stores.roster?.listMembers() ?? [],
+      memorySummaries: stores.summaries?.listSummaries() ?? [],
+      unverifiedDocs: stores.unverifiedDocs?.listDocs() ?? [],
+      platformApiKeys: stores.apiKeys?.listKeys() ?? [],
     }),
   };
 }

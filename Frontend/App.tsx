@@ -1,19 +1,24 @@
 import {useState} from 'react';
 import {ArrowLeft} from 'lucide-react';
 import {WebChatCloudIcon} from './components/AppIcons.tsx';
+import {ApiKeysView} from './components/ApiKeysView.tsx';
 import {BootSplash} from './components/BootSplash.tsx';
+import {CodingAgentView} from './components/CodingAgentView.tsx';
 import {ConfiguredSystemsView} from './components/ConfiguredSystemsView.tsx';
 import {ConversationConsole} from './components/ConversationConsole.tsx';
+import {DocsView} from './components/DocsView.tsx';
 import {LauncherHome} from './components/LauncherHome.tsx';
 import {LiveMonitorView} from './components/LiveMonitorView.tsx';
+import {RosterView} from './components/RosterView.tsx';
 import {SettingsView} from './components/SettingsView.tsx';
 import {TopGearBar} from './components/TopGearBar.tsx';
 import {useConversationSession} from './hooks/useConversationSession.ts';
 import {useSystemProbe} from './hooks/useSystemProbe.ts';
-import type {AppView} from './types/system.ts';
+import type {AppView, ConfiguredSystemId} from './types/system.ts';
 
 export default function App() {
   const [activeView, setActiveView] = useState<AppView>('home');
+  const [configTab, setConfigTab] = useState<ConfiguredSystemId>('discord');
   const systemProbe = useSystemProbe();
   const session = useConversationSession();
 
@@ -47,8 +52,30 @@ export default function App() {
           <LiveMonitorView onBack={() => setActiveView('home')} />
         )}
 
+        {activeView === 'roster' && (
+          <RosterView onBack={() => setActiveView('home')} />
+        )}
+
+        {activeView === 'docs' && (
+          <DocsView onBack={() => setActiveView('home')} />
+        )}
+
+        {activeView === 'keys' && (
+          <ApiKeysView onBack={() => setActiveView('home')} />
+        )}
+
+        {activeView === 'coding-agent' && (
+          <CodingAgentView
+            onBack={() => setActiveView('home')}
+            onOpenMcpConfig={() => {
+              setConfigTab('mcp');
+              setActiveView('config');
+            }}
+          />
+        )}
+
         {activeView === 'webchat' && (
-          <section className="mx-auto max-w-4xl px-6 py-8 space-y-6">
+          <section className="mx-auto max-w-7xl px-6 py-8 space-y-6">
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -61,7 +88,7 @@ export default function App() {
               <div className="flex items-center gap-3">
                 <WebChatCloudIcon className="h-8 w-8 text-blue-400 shrink-0" />
                 <h1 className="text-2xl font-bold tracking-tight text-slate-50">
-                  WebChat
+                  WebChat Companion
                 </h1>
               </div>
             </div>
@@ -71,6 +98,7 @@ export default function App() {
               turns={session.turns}
               sending={session.sending}
               errorText={session.chatError}
+              latestEmotion={session.latestEmotion}
               onProfileChange={session.changeProfile}
               onSendMessage={session.sendMessage}
               onResetSession={session.resetSession}
@@ -90,6 +118,7 @@ export default function App() {
             activeProviderId={session.activeProviderId}
             providers={session.providers}
             feedbackStats={session.feedbackStats}
+            initialSystemId={configTab}
             onBack={() => setActiveView('home')}
             onRefresh={() => void systemProbe.runProbe()}
             onTogglePolling={systemProbe.toggleTelegramPolling}

@@ -11,6 +11,7 @@ export interface DiscordInboundEvent {
   channelId: string;
   guildId?: string;
   authorId: string;
+  authorName?: string;
   content: string;
   createdAt: string;
 }

@@ -21,7 +21,11 @@ export interface DiscordGatewayMessageData {
   author?: {
     id?: string;
     username?: string;
+    global_name?: string | null;
     bot?: boolean;
+  };
+  member?: {
+    nick?: string | null;
   };
   mentions?: Array<{id?: string}>;
 }
@@ -92,11 +96,18 @@ export function extractDiscordInboundEvent(
     return null;
   }
 
+  const authorName =
+    raw.member?.nick?.trim() ||
+    raw.author.global_name?.trim() ||
+    raw.author.username?.trim() ||
+    undefined;
+
   return {
     messageId: raw.id,
     channelId: raw.channel_id,
     guildId: raw.guild_id,
     authorId: raw.author.id,
+    authorName,
     content: cleanedText,
     createdAt: raw.timestamp ?? new Date().toISOString(),
   };

@@ -162,6 +162,9 @@ export function useConversationSession() {
     }
   }
 
+  const latestEmotion =
+    [...turns].reverse().find((t) => t.conversation?.emotion)?.conversation?.emotion ?? 'neutral';
+
   return {
     profileId,
     turns,
@@ -170,6 +173,7 @@ export function useConversationSession() {
     activeProviderId,
     providers,
     feedbackStats,
+    latestEmotion,
     changeProfile,
     sendMessage,
     resetSession,

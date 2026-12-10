@@ -15,6 +15,7 @@ export interface ToolDefinition<
   description: string;
   accessLevel?: ToolAccessLevel;
   source?: ToolSourceKind;
+  inputSchema?: Record<string, unknown>;
   execute: (input: TInput, context: ToolContext) => Promise<TOutput>;
 }
 
@@ -23,6 +24,7 @@ export interface ToolSummary {
   description: string;
   accessLevel: ToolAccessLevel;
   source: ToolSourceKind;
+  inputSchema?: Record<string, unknown>;
 }
 
 export interface ToolExecutionResult {
@@ -35,6 +37,7 @@ export interface ToolExecutionResult {
 export interface ToolRegistry {
   register: (tool: ToolDefinition) => void;
   upsert: (tool: ToolDefinition) => void;
+  remove?: (name: string) => boolean;
   list: () => ReadonlyArray<ToolSummary>;
   execute: (
     name: string,

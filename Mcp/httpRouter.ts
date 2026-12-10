@@ -102,6 +102,7 @@ export function createMcpExpressRouter(
       res.status(404).json({ok: false, error: 'MCP server not found.'});
       return;
     }
+    options.syncer?.pruneRemovedServers();
     res.json({ok: true, deleted: true, serverId: req.params.serverId});
   });
 
@@ -116,7 +117,9 @@ export function createMcpExpressRouter(
 
   router.post('/servers/:serverId/discover', async (req: Request, res: Response) => {
     try {
-      const discovery = await bridge.discoverTools(req.params.serverId);
+      const discovery = options.syncer
+        ? await options.syncer.syncServer(req.params.serverId)
+        : await bridge.discoverTools(req.params.serverId);
       res.json({ok: true, ...discovery});
     } catch (error) {
       handleRouteError(res, error);

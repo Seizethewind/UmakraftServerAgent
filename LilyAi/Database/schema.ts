@@ -1,4 +1,5 @@
 import {
+  boolean,
   integer,
   jsonb,
   pgTable,
@@ -12,6 +13,7 @@ export const memoryTurns = pgTable('memory_turns', {
   channel: text('channel').notNull(),
   conversationId: text('conversation_id').notNull(),
   senderId: text('sender_id').notNull(),
+  senderName: text('sender_name'),
   userText: text('user_text').notNull(),
   replyText: text('reply_text').notNull(),
   topic: text('topic').notNull(),
@@ -125,3 +127,59 @@ export const modelUsageLogs = pgTable('model_usage_logs', {
   latencyMs: integer('latency_ms').notNull(),
   timestamp: text('timestamp').notNull(),
 });
+
+export const memberRoster = pgTable('member_roster', {
+  discordUserId: text('discord_user_id').primaryKey(),
+  discordUsername: text('discord_username').notNull(),
+  trainerId: text('trainer_id'),
+  ingameName: text('ingame_name'),
+  guildId: text('guild_id'),
+  linkSource: text('link_source').notNull(),
+  linkedAt: text('linked_at'),
+  lastSeenAt: text('last_seen_at'),
+  lastSyncedAt: text('last_synced_at'),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const memorySummaries = pgTable('memory_summaries', {
+  summaryKey: text('summary_key').primaryKey(),
+  conversationId: text('conversation_id').notNull(),
+  senderId: text('sender_id').notNull(),
+  summaryText: text('summary_text').notNull(),
+  summarizedTurnCount: integer('summarized_turn_count').notNull(),
+  lastTurnTimestamp: text('last_turn_timestamp').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const unverifiedDocs = pgTable('unverified_docs', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  originalFilename: text('original_filename').notNull(),
+  sourceType: text('source_type').notNull(),
+  pageCount: integer('page_count'),
+  rawText: text('raw_text').notNull(),
+  rewrittenText: text('rewritten_text').notNull(),
+  tags: jsonb('tags').$type<string[]>().notNull(),
+  status: text('status').notNull(),
+  errorMessage: text('error_message'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+export const platformApiKeys = pgTable('platform_api_keys', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  prefix: text('prefix').notNull(),
+  keyHash: text('key_hash').notNull(),
+  scope: text('scope').notNull(),
+  injectKnowledge: boolean('inject_knowledge').notNull(),
+  allowTools: boolean('allow_tools').notNull(),
+  status: text('status').notNull(),
+  requestCount: integer('request_count').notNull(),
+  promptTokens: integer('prompt_tokens').notNull(),
+  completionTokens: integer('completion_tokens').notNull(),
+  lastUsedAt: text('last_used_at'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+

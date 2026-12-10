@@ -1,13 +1,22 @@
 import type {TurnContext} from '../Context/index.ts';
 import type {ConversationPlan} from '../Conversation/index.ts';
+import type {LlmChatMessage, LlmToolCall, LlmToolDefinition} from './toolTypes.ts';
 
+export type {LlmChatMessage, LlmToolCall, LlmToolDefinition};
 export type ModelProviderKind = 'deterministic' | 'external';
 
 export interface ModelProviderInput {
   context: TurnContext;
   fallbackText: string;
   conversationPlan?: ConversationPlan;
+  tools?: LlmToolDefinition[];
+  messagesOverride?: LlmChatMessage[];
+  systemPromptOverride?: string;
+  temperature?: number;
+  timeoutMs?: number;
   skipTelemetry?: boolean;
+  modelOverride?: string;
+  onDelta?: (delta: string) => void;
 }
 
 export interface ModelUsageTokens {
@@ -19,6 +28,7 @@ export interface ModelProviderOutput {
   text: string;
   providerId: string;
   modelName: string;
+  toolCalls?: LlmToolCall[];
   usage?: ModelUsageTokens;
 }
 
@@ -66,6 +76,7 @@ export interface ModelRouter {
   registerProvider: (provider: ModelProvider) => void;
   setActiveProvider: (id: string) => boolean;
   getActiveProviderId: () => string;
+  getProvider: (id: string) => ModelProvider | undefined;
   listProviders: () => ModelProviderSummary[];
   getLiveState: () => ModelLiveState;
   generate: (input: ModelProviderInput) => Promise<ModelProviderOutput>;
@@ -86,12 +97,11 @@ function createDeterministicProvider(): ModelProvider {
           usage: {promptTokens: 0, completionTokens: 0},
         };
       }
-      const knowledgeLine =
-        context.relevantKnowledge && context.relevantKnowledge.length > 0
-          ? `\nRelated knowledge: ${context.relevantKnowledge.map((k) => `${k.title} (${k.id})`).join(', ')}.`
-          : '';
+      const kNote = context.relevantKnowledge?.length
+        ? `\nRelated knowledge: ${context.relevantKnowledge.map((k) => `${k.title} (${k.id})`).join(', ')}.`
+        : '';
       return {
-        text: `${fallbackText}${knowledgeLine}`,
+        text: `${fallbackText}${kNote}`,
         providerId: 'deterministic',
         modelName: 'lilyai-deterministic-router-v1',
         usage: {promptTokens: 0, completionTokens: 0},
@@ -115,33 +125,20 @@ export function createModelRouter(options: ModelRouterOptions = {}): ModelRouter
 
   function setActiveProvider(id: string): boolean {
     const found = providers.get(id);
-    if (!found || !found.isAvailable()) {
-      return false;
-    }
+    if (!found || !found.isAvailable()) return false;
     activeId = id;
     return true;
   }
 
   function listProviders(): ModelProviderSummary[] {
     return Array.from(providers.values(), (p) => ({
-      id: p.id,
-      kind: p.kind,
-      modelName: p.modelName,
-      available: p.isAvailable(),
-      active: p.id === activeId,
+      id: p.id, kind: p.kind, modelName: p.modelName, available: p.isAvailable(), active: p.id === activeId,
     }));
   }
 
   function getLiveState(): ModelLiveState {
     const active = providers.get(activeId);
-    return {
-      working: activeCount > 0,
-      activeCount,
-      startedAt,
-      providerId: active?.id ?? activeId,
-      modelName: active?.modelName ?? 'unknown',
-      lastEvent,
-    };
+    return {working: activeCount > 0, activeCount, startedAt, providerId: active?.id ?? activeId, modelName: active?.modelName ?? 'unknown', lastEvent};
   }
 
   async function generate(input: ModelProviderInput): Promise<ModelProviderOutput> {
@@ -188,12 +185,5 @@ export function createModelRouter(options: ModelRouterOptions = {}): ModelRouter
     }
   }
 
-  return {
-    registerProvider,
-    setActiveProvider,
-    getActiveProviderId: () => activeId,
-    listProviders,
-    getLiveState,
-    generate,
-  };
+  return {registerProvider, setActiveProvider, getActiveProviderId: () => activeId, getProvider: (id: string) => providers.get(id), listProviders, getLiveState, generate};
 }

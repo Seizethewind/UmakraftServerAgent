@@ -1,4 +1,9 @@
-import express, {type Express} from 'express';
+import express, {
+  type Express,
+  type NextFunction,
+  type Request,
+  type Response,
+} from 'express';
 import type {Server} from 'node:http';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -8,6 +13,7 @@ import {
   syncDotenvWithSystemSecrets,
 } from '../LilyAi/envSecrets.ts';
 import {
+  createGatewayExpressRouter,
   createLilyAiExpressRouter,
   createLilyAiSystem,
   probeAllSystemSecrets,
@@ -49,10 +55,19 @@ export async function startWebServer(
   const app = express();
   app.set('trust proxy', 1);
   app.use(createCorsMiddleware(parseAllowedCorsOrigins()));
-  app.use(express.json());
+  const standardJson = express.json();
+  const uploadJson = express.json({limit: '22mb'});
+  app.use((req, res, next) =>
+    req.path.startsWith('/v1/')
+      ? next()
+      : req.path === '/api/lilyai/docs/upload'
+        ? uploadJson(req, res, next)
+        : standardJson(req, res, next),
+  );
 
   const lilyAi = createLilyAiSystem();
   await lilyAi.initPersistence();
+  lilyAi.rosterSync.start();
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -102,6 +117,27 @@ export async function startWebServer(
     createMcpExpressRouter(lilyAi.mcp, {syncer: lilyAi.mcpSync}),
   );
   app.use('/api/lilyai', createLilyAiExpressRouter(lilyAi));
+  app.use('/v1', createGatewayExpressRouter(lilyAi));
+
+  app.use(
+    '/api',
+    (err: unknown, _req: Request, res: Response, next: NextFunction) => {
+      if (res.headersSent) {
+        next(err);
+        return;
+      }
+      const info = err as {type?: string; status?: number; statusCode?: number; message?: string};
+      const status =
+        info?.type === 'entity.too.large' ? 413 : (info?.statusCode ?? info?.status ?? 400);
+      const error =
+        info?.type === 'entity.too.large'
+          ? 'Upload payload exceeds the 22 MB JSON transport limit (15 MB file max).'
+          : info?.type === 'entity.parse.failed'
+            ? 'Malformed JSON request body.'
+            : info?.message || 'Unexpected API request error.';
+      res.status(status >= 400 && status < 600 ? status : 400).json({ok: false, error});
+    },
+  );
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ok: false, error: 'API route not found.'});
@@ -141,6 +177,7 @@ export async function startWebServer(
   });
 
   registerGracefulShutdown(server, () => {
+    lilyAi.rosterSync.stop();
     lilyAi.telegramPoller.stop();
     lilyAi.discordGateway.stop();
   });

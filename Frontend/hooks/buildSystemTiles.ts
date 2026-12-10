@@ -11,6 +11,8 @@ export interface SystemLiveFlags {
   gatewayRunning: boolean;
   gatewayConnected: boolean;
   gatewayError?: string;
+  mcpServerCount?: number;
+  mcpToolCount?: number;
 }
 
 function pickModelProbe(results: ProbeServiceEntry[]): ProbeServiceEntry | undefined {
@@ -88,14 +90,16 @@ export function buildSystemTiles(
     {
       id: 'mcp',
       name: 'Umakraft MCP',
-      status: mcp?.status ?? 'unconfigured',
+      status: (flags.mcpServerCount ?? 0) > 0 && mcp?.status === 'unconfigured' ? 'ok' : (mcp?.status ?? 'unconfigured'),
       statusLabel:
-        mcp?.status === 'ok'
+        mcp?.status === 'ok' || ((flags.mcpServerCount ?? 0) > 0 && mcp?.status !== 'error')
           ? 'Connected'
           : mcp?.status === 'error'
             ? 'Sync Error'
             : 'Not Configured',
-      metaText: mcpCount,
+      metaText: (flags.mcpServerCount ?? 0) > 0
+        ? `${flags.mcpServerCount} servers · ${flags.mcpToolCount ?? 0} tools`
+        : mcpCount,
       latencyMs: mcp?.latencyMs,
       details: mcp?.details,
       error: mcp?.error,

@@ -34,8 +34,8 @@ export function registerSystemCapabilities(deps: CapabilityWiringDeps): void {
         : invocation.target;
     if (invocation.target === 'mcp.sync') {
       const role = roles.resolveRole(invocation.source);
-      if (role.id !== 'owner') {
-        throw new Error(`Role "${role.id}" cannot run mcp.sync; owner role required.`);
+      if (role.id !== 'owner' && role.id !== 'operator') {
+        throw new Error(`Role "${role.id}" cannot run mcp.sync; owner or operator role required.`);
       }
     }
     assertMcpToolAuthorized(roles, invocation.source, tools, effectiveTool);
@@ -76,7 +76,7 @@ export function buildBehaviorToolHooks(deps: {
     if (rule.targetKind !== 'tool') return false;
     if (effectiveToolName === 'mcp.sync') return true;
     const meta = tools.list().find((t) => t.name === effectiveToolName);
-    return meta?.source === 'mcp' && meta.accessLevel === 'write';
+    return meta?.accessLevel === 'write';
   }
 
   function authorizeTool(
@@ -84,8 +84,14 @@ export function buildBehaviorToolHooks(deps: {
     toolName: string,
     message: NormalizedMessage,
   ): string | null {
-    if (toolName === 'mcp.sync' && role.id !== 'owner') {
-      return `Role "${role.id}" cannot run mcp.sync; owner role required.`;
+    const meta = tools.list().find((t) => t.name === toolName);
+    const isSelfService = toolName === 'roster_link_self';
+    if (
+      (toolName === 'mcp.sync' || (meta?.accessLevel === 'write' && !isSelfService)) &&
+      role.id !== 'owner' &&
+      role.id !== 'operator'
+    ) {
+      return `Role "${role.id}" cannot run write tool "${toolName}"; owner or operator role required.`;
     }
     try {
       assertMcpToolAuthorized(roles, message, tools, toolName);

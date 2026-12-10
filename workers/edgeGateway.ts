@@ -16,7 +16,12 @@ interface WorkerExecutionContext {
 export default {
   async fetch(request: Request, env: EdgeGatewayEnv): Promise<Response> {
     const {pathname} = new URL(request.url);
-    if (pathname === '/api' || pathname.startsWith('/api/')) {
+    if (
+      pathname === '/api' ||
+      pathname.startsWith('/api/') ||
+      pathname === '/v1' ||
+      pathname.startsWith('/v1/')
+    ) {
       return proxyApiRequest(request, env);
     }
     if (env.ASSETS) {

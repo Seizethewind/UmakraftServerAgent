@@ -25,6 +25,7 @@ export function createTelegramAdapter(
       id: String(event.messageId),
       channel: 'telegram',
       senderId: event.fromUserId,
+      senderName: event.fromName,
       conversationId: event.chatId,
       text: event.text.trim(),
       timestamp: event.dateIso,

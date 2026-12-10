@@ -14,18 +14,22 @@ export function useSystemProbe() {
   const [gatewayRunning, setGatewayRunning] = useState(false);
   const [gatewayConnected, setGatewayConnected] = useState(false);
   const [gatewayError, setGatewayError] = useState<string | undefined>(undefined);
+  const [mcpServerCount, setMcpServerCount] = useState(0);
+  const [mcpToolCount, setMcpToolCount] = useState(0);
   const [probeError, setProbeError] = useState('');
 
   const runProbe = useCallback(async () => {
     setProbing(true);
     setProbeError('');
     try {
-      const [hRes, pRes, dbRes, pollRes, gwRes] = await Promise.all([
+      const [hRes, pRes, dbRes, pollRes, gwRes, mcpSrvRes, mcpCapRes] = await Promise.all([
         fetch('/api/health'),
         fetch('/api/env/probe'),
         fetch('/api/lilyai/persistence/status'),
         fetch('/api/telegram/polling/status'),
         fetch('/api/discord/gateway/status'),
+        fetch('/api/mcp/servers'),
+        fetch('/api/mcp/capabilities'),
       ]);
       if (hRes.ok) setHealth((await hRes.json()) as HealthSnapshot);
       setProbe((await pRes.json()) as EnvProbePayload);
@@ -47,6 +51,14 @@ export function useSystemProbe() {
         setGatewayRunning(Boolean(gwJson.data?.running));
         setGatewayConnected(Boolean(gwJson.data?.connected));
         setGatewayError(gwJson.data?.lastError);
+      }
+      if (mcpSrvRes.ok) {
+        const srvJson = (await mcpSrvRes.json()) as {servers?: unknown[]};
+        setMcpServerCount(srvJson.servers?.length ?? 0);
+      }
+      if (mcpCapRes.ok) {
+        const capJson = (await mcpCapRes.json()) as {capabilities?: Array<{name: string}>};
+        setMcpToolCount((capJson.capabilities ?? []).filter((c) => c.name !== 'http').length);
       }
     } catch (err) {
       setProbeError(err instanceof Error ? err.message : 'Unable to reach Umakraft Server.');
@@ -103,6 +115,8 @@ export function useSystemProbe() {
     gatewayRunning,
     gatewayConnected,
     gatewayError,
+    mcpServerCount,
+    mcpToolCount,
   });
   const connectedCount = systems.filter((s) => s.status === 'ok').length;
 

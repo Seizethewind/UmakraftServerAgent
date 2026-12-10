@@ -116,6 +116,9 @@ export function createMcpBridge(options: McpBridgeOptions = {}): McpBridge {
     const server = registry.getRaw(serverId);
     await rpcClient.initialize(server);
     const tools = await rpcClient.listTools(server);
+    for (const [key, cap] of capabilities.entries()) {
+      if (cap.serverId === serverId && cap.name !== 'http') capabilities.delete(key);
+    }
     const discovered = tools.map((tool) => {
       registerCapability({
         serverId,
@@ -128,6 +131,7 @@ export function createMcpBridge(options: McpBridgeOptions = {}): McpBridge {
         serverId,
         name: tool.name,
         description: tool.description ?? `MCP tool "${tool.name}" on "${serverId}".`,
+        inputSchema: tool.inputSchema,
       };
     });
     return {serverId, discoveredCount: discovered.length, capabilities: discovered};

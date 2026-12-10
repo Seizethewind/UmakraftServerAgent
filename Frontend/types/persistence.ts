@@ -13,6 +13,9 @@ export interface PersistenceCounts {
   tasks: number;
   personalityProfiles: number;
   mcpServers: number;
+  memberRoster: number;
+  unverifiedDocs: number;
+  platformApiKeys: number;
 }
 
 export interface PersistenceStatusData {
