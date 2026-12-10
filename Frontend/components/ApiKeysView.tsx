@@ -96,7 +96,8 @@ export function ApiKeysView({onBack}: ApiKeysViewProps) {
         </div>
 
         <p className="text-xs font-mono text-slate-400">
-          Model ID: <span className="text-slate-200">lilyai-router</span> · Upstream:{' '}
+          Model ID: <span className="text-slate-200">{resilience.primaryModel || 'auto'}</span> · Alias:{' '}
+          <span className="text-slate-300">lilyai-router</span> · Upstream:{' '}
           <span className={providerReady ? 'text-emerald-400' : 'text-amber-400'}>
             {providerReady && active
               ? `${active.modelName} (${active.id})`

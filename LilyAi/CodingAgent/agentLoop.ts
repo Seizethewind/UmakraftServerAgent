@@ -6,6 +6,7 @@ import {applyContextBudget, syncTaskSessionAndContext} from '../Gateway/contextB
 import type {GatewayRuntime} from '../Gateway/gatewayRuntime.ts';
 import {buildCodingKnowledgeContext} from '../Gateway/knowledgeContext.ts';
 import {dispatchWithRouterFailover} from '../Gateway/streamFailover.ts';
+import {resolveRouterPrimaryTarget} from '../Gateway/upstreamAdapter.ts';
 import type {KnowledgeStore} from '../Knowledge/knowledgeStore.ts';
 import type {ModelRouter} from '../ModelRouter/index.ts';
 import type {LlmChatMessage, LlmToolDefinition} from '../ModelRouter/toolTypes.ts';
@@ -84,7 +85,7 @@ export async function runAutonomousCodingAgent(params: {
 
   let totalPrompt = 0;
   let totalCompletion = 0;
-  let finalModel = request.model?.trim() || 'lilyai-router';
+  let finalModel = resolveRouterPrimaryTarget(deps.modelRouter, request.model).primaryModel || 'auto';
   let finalProviderId = deps.modelRouter.getActiveProviderId();
   let finalAnswer = '';
   let roundsUsed = 0;

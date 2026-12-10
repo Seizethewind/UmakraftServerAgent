@@ -66,8 +66,9 @@ export function createGatewayExpressRouter(deps: OpenAiGatewayDeps): Router {
 
   router.get('/models', (_req, res) => {
     const created = Math.floor(Date.now() / 1000);
-    const seen = new Set<string>(['lilyai-router']);
+    const seen = new Set<string>(['auto', 'lilyai-router']);
     const data: Array<{id: string; object: 'model'; created: number; owned_by: string}> = [
+      {id: 'auto', object: 'model', created, owned_by: 'umakraft-platform'},
       {id: 'lilyai-router', object: 'model', created, owned_by: 'umakraft-platform'},
     ];
 

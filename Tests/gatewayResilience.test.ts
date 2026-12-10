@@ -8,7 +8,8 @@ import {createGatewayExpressRouter, createLilyAiExpressRouter, createLilyAiSyste
 import {tryRepairJsonArgs} from '../LilyAi/Gateway/codingErrorClassifier.ts';
 import {applyContextBudget} from '../LilyAi/Gateway/contextBudgeter.ts';
 import {consumeOpenAiSse} from '../LilyAi/Gateway/openAiStreamParser.ts';
-import type {ModelProvider} from '../LilyAi/ModelRouter/index.ts';
+import {callOpenAiUpstream} from '../LilyAi/Gateway/openAiUpstream.ts';
+import {createOpenAiCompatibleProvider, type ModelProvider} from '../LilyAi/ModelRouter/index.ts';
 
 test('tryRepairJsonArgs repairs broken JSON and applyContextBudget prunes stale tool logs', () => {
   const repaired = tryRepairJsonArgs('```json\n{"file":"app.ts","line":10,}\n```');
@@ -153,6 +154,10 @@ test('Gateway handles router failover, mid-stream checkpoint continuation, task 
     assert.match(((await loopRes.json()) as {choices: Array<{message: {content: string}}>}).choices[0].message.content, /Stopped duplicate tool loop/);
     assert.equal(serverToolExecs, 2);
 
+    const modelsRes = await fetch(`${origin}/v1/models`, {headers: {Authorization: `Bearer ${apiKey}`}});
+    const modelsJson = (await modelsRes.json()) as {data: Array<{id: string}>};
+    assert.equal(modelsJson.data.some((m) => m.id === 'auto'), true);
+
     const healthRes = await fetch(`${origin}/api/lilyai/gateway/resilience`);
     const healthJson = (await healthRes.json()) as {data: {modelHealth: Array<{modelId: string; totalFailovers: number; recoveredStreams: number}>}};
     assert.equal(healthJson.data.modelHealth.some((h) => h.modelId === 'primary-coder' && h.totalFailovers >= 1), true);
@@ -160,5 +165,34 @@ test('Gateway handles router failover, mid-stream checkpoint continuation, task 
   } finally {
     await new Promise<void>((r) => server.close(() => r()));
     fs.rmSync(tmpDir, {recursive: true, force: true});
+  }
+});
+
+test('Platform model defaults to auto across provider, /v1 upstream, and resilience summary', async () => {
+  const prevUrl = process.env.LLM_BASE_URL;
+  const prevKey = process.env.LLM_API_KEY;
+  const prevModel = process.env.LLM_MODEL;
+  const prevFetch = globalThis.fetch;
+  delete process.env.LLM_MODEL;
+  process.env.LLM_BASE_URL = 'https://router.example.com/v1';
+  process.env.LLM_API_KEY = 'sk-test-router';
+
+  const seenModels: unknown[] = [];
+  globalThis.fetch = (async (_url, init) => {
+    const body = JSON.parse(String(init?.body ?? '{}')) as {model?: string};
+    seenModels.push(body.model);
+    return new Response(JSON.stringify({model: 'auto', choices: [{message: {content: 'ok'}, finish_reason: 'stop'}]}), {status: 200});
+  }) as typeof fetch;
+
+  try {
+    const provider = createOpenAiCompatibleProvider();
+    assert.equal(provider.modelName, 'auto');
+    await callOpenAiUpstream({requestedModel: 'auto', systemPrompt: '', messages: [{role: 'user', content: 'hi'}], stream: false, timeoutMs: 2000});
+    assert.deepEqual(seenModels, ['auto']);
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevUrl === undefined) delete process.env.LLM_BASE_URL; else process.env.LLM_BASE_URL = prevUrl;
+    if (prevKey === undefined) delete process.env.LLM_API_KEY; else process.env.LLM_API_KEY = prevKey;
+    if (prevModel === undefined) delete process.env.LLM_MODEL; else process.env.LLM_MODEL = prevModel;
   }
 });

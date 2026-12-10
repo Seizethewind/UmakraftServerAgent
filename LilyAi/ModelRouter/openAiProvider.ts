@@ -99,7 +99,7 @@ export function createOpenAiCompatibleProvider(
   function readConfig() {
     const rawUrl = process.env[baseUrlEnvVar] ?? '';
     const apiKey = (process.env[apiKeyEnvVar] ?? '').trim();
-    const modelName = (process.env[modelEnvVar] ?? 'gpt-4o-mini').trim() || 'gpt-4o-mini';
+    const modelName = (process.env[modelEnvVar] ?? 'auto').trim() || 'auto';
     return {endpoint: resolveChatEndpoint(rawUrl), apiKey, modelName};
   }
 
@@ -124,8 +124,14 @@ export function createOpenAiCompatibleProvider(
           ? plan.chatMessages
           : [{role: 'user', content: plan?.userPrompt ?? input.context.message.text}];
 
+    const requested = input.modelOverride?.trim();
+    const effectiveModel =
+      requested && requested !== 'lilyai-router' && requested !== 'auto'
+        ? requested
+        : modelName;
+
     const payload: Record<string, unknown> = {
-      model: modelName,
+      model: effectiveModel,
       messages: toOpenAiMessages(systemContent, chatMessages),
       temperature: input.temperature ?? 0.75,
     };
@@ -155,7 +161,7 @@ export function createOpenAiCompatibleProvider(
     return {
       text,
       providerId: id,
-      modelName: data.model?.trim() || modelName,
+      modelName: data.model?.trim() || effectiveModel,
       toolCalls,
       usage: {
         promptTokens: Math.max(0, Number(data.usage?.prompt_tokens ?? 0) || 0),

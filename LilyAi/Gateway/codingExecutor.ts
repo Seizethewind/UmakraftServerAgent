@@ -14,6 +14,7 @@ import {buildChatCompletionJson, OpenAiSseWriter} from './sseFormatter.ts';
 import {dispatchWithRouterFailover} from './streamFailover.ts';
 import {prepareGatewayTools, runServerGatewayTool} from './toolBridge.ts';
 import type {ApiKeyStore, VerifiedApiKeyIdentity} from './types.ts';
+import {resolveRouterPrimaryTarget} from './upstreamAdapter.ts';
 
 export interface CodingExecutorDeps {
   modelRouter: ModelRouter;
@@ -79,7 +80,7 @@ export async function executeCodingChatCompletion(params: {
   let messages: LlmChatMessage[] = applyContextBudget(systemPrompt, history, deps.maxContextChars).messages;
   let totalPrompt = 0;
   let totalCompletion = 0;
-  let finalModel = request.model?.trim() || 'lilyai-router';
+  let finalModel = resolveRouterPrimaryTarget(deps.modelRouter, request.model).primaryModel || 'auto';
   let finalProviderId = deps.modelRouter.getActiveProviderId();
   let finalText = '';
   let finalClientCalls: GatewayRawToolCall[] | undefined;

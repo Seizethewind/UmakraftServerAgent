@@ -69,7 +69,7 @@ export async function callOpenAiUpstream(
 ): Promise<GatewayCallOutput> {
   const endpoint = resolveOpenAiChatEndpoint(process.env.LLM_BASE_URL ?? '');
   const apiKey = (process.env.LLM_API_KEY ?? '').trim();
-  const configuredModel = (process.env.LLM_MODEL ?? 'gpt-4o-mini').trim() || 'gpt-4o-mini';
+  const configuredModel = (process.env.LLM_MODEL ?? 'auto').trim() || 'auto';
   if (!endpoint || !apiKey) {
     throw new UpstreamGatewayError(
       502,

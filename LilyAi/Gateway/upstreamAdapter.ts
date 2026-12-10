@@ -114,13 +114,15 @@ export function resolveRouterPrimaryTarget(modelRouter: ModelRouter, requestedMo
     : undefined;
   const targetId = matchedProvider ? matchedProvider.id : activeId;
   const summary = summaries.find((p) => p.id === targetId);
-  const envOpenAiModel = (process.env.LLM_MODEL ?? 'gpt-4o-mini').trim() || 'gpt-4o-mini';
+  const envOpenAiModel = (process.env.LLM_MODEL ?? 'auto').trim() || 'auto';
   const primaryModel =
     req && req !== 'lilyai-router' && req !== 'auto' && !matchedProvider
       ? req
       : targetId === 'openai-compatible'
         ? envOpenAiModel
-        : summary?.modelName || envOpenAiModel;
+        : summary?.kind === 'external' && summary.modelName
+          ? summary.modelName
+          : envOpenAiModel;
   return {
     targetId,
     primaryModel,
