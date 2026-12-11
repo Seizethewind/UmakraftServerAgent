@@ -74,6 +74,7 @@ export async function rewriteDocumentSectionBySection(
         context,
         fallbackText: fallback,
         systemPromptOverride: REWRITE_SYSTEM_PROMPT,
+        bypassCharacterLock: true,
         temperature: 0.2,
         timeoutMs: 45_000,
         messagesOverride: [{role: 'user', content: prompt}],

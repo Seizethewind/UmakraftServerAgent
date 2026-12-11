@@ -1,3 +1,4 @@
+import type {AgentProfileStore} from '../AgentProfile/index.ts';
 import type {McpBridge} from '../../Mcp/types.ts';
 import type {ConversationEngine} from '../Conversation/conversationEngine.ts';
 import type {KnowledgeStore} from '../Knowledge/knowledgeStore.ts';
@@ -28,6 +29,7 @@ export interface LilyCoreStores {
   unverifiedDocs?: UnverifiedDocsStore;
   apiKeys?: ApiKeyStore;
   resilience?: RouterResilienceStore;
+  agentProfile?: AgentProfileStore;
 }
 
 export function buildLocalSnapshotReaders(stores: LilyCoreStores): LocalSnapshotReaders {
@@ -52,6 +54,7 @@ export function buildLocalSnapshotReaders(stores: LilyCoreStores): LocalSnapshot
         platformApiKeys: stores.apiKeys?.listRecords().length ?? 0,
         projectBlueprints: pm?.totalBlueprints ?? 0,
         projectMemoryEntries: pm?.totalProjectEntries ?? 0,
+        agentEmotes: stores.agentProfile?.getStats().totalEmotes ?? 0,
       };
     },
     searchLocal: (
@@ -131,6 +134,10 @@ export function buildLocalSnapshotReaders(stores: LilyCoreStores): LocalSnapshot
       memorySummaries: stores.summaries?.listSummaries() ?? [],
       unverifiedDocs: stores.unverifiedDocs?.listDocs() ?? [],
       platformApiKeys: stores.apiKeys?.listKeys() ?? [],
+      agentProfile: stores.agentProfile ? {
+        profile: stores.agentProfile.getProfile(),
+        emotes: stores.agentProfile.listEmotes(),
+      } : undefined,
     }),
   };
 }

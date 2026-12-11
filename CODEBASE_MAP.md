@@ -48,10 +48,10 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `Frontend/Webserverstart.ts`: Exports `startWebServer()` running Express on port 3000 (`trust proxy`, CORS allowlist, `/v1/*` OpenAI gateway mount, `/api/*` JSON error & 404 guards), hydrating Neon persistence, starting Telegram webhook/polling and Discord Gateway, and serving `/api/*` alongside Vite/static serving.
 - `Frontend/deploymentRuntime.ts`: Production CORS middleware, Telegram webhook vs polling mode resolution, and graceful `SIGINT`/`SIGTERM` HTTP/channel shutdown.
 - `Frontend/main.tsx`: React root mount entry importing `App.tsx` and `styles.css`.
-- `Frontend/App.tsx`: Dark slate **Umakraft Server** workspace shell routing Boot Splash, Launcher Home, Live Monitor, Member Roster, Docs, API Keys, Coding Agent, Memory & Blueprint, Task Roles, WebChat, Configured Systems (`Config`), and `Settings`.
+- `Frontend/App.tsx`: Dark slate **Umakraft Server** workspace shell routing Boot Splash, Launcher Home, Live Monitor, Member Roster, Docs, API Keys, Coding Agent, Memory & Blueprint, Task Roles, Agent Profile, WebChat, Configured Systems (`Config`), and `Settings`.
 - `Frontend/components/AppIcons.tsx`: Custom SVG glyphs for `WebChat` (cloud with message inside), `Config` (crossed wrenches), `Discord`, `Telegram`, and `UmakraftEmblemIcon`.
 - `Frontend/components/BootSplash.tsx`: Brief dark slate startup splash displaying `Umakraft Server` while initial system probes run.
-- `Frontend/components/TopGearBar.tsx`: Top-left Gear menu bar listing `Home`, `Live Monitor`, `Member Roster`, `Docs`, `API Keys`, `Coding Agent`, `Memory & Blueprint`, `Task Roles`, `WebChat`, `Config`, and `Settings` (icon + function name) plus live probe refresh.
+- `Frontend/components/TopGearBar.tsx`: Top-left Gear menu bar listing `Home`, `Live Monitor`, `Member Roster`, `Docs`, `API Keys`, `Coding Agent`, `Memory & Blueprint`, `Task Roles`, `Agent Profile`, `WebChat`, `Config`, and `Settings` (icon + function name) plus live probe refresh.
 - `Frontend/components/LauncherHome.tsx`: Huge `Umakraft Server` display title with `WebChat`, `Config`, and `Settings` squircle app-icon tiles plus bottom `LilyAi` trigger opening `LiveMonitorView`.
 - `Frontend/components/LiveMonitorView.tsx`: Dedicated dark-slate Live Monitor page displaying real-time working/ready status, token speed, `Lifetime`/`Today`/`Week`/`Month`/`Year` cards, and usage chart.
 - `Frontend/components/MonitorSummaryCard.tsx`: Reusable time-window token summary card (`Read by model`, `Written by model`, call count) rendered in `LiveMonitorView`.
@@ -84,7 +84,7 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `Frontend/components/ApiKeyCreateBanner.tsx`: Key generation form with scope/Knowledge/tool toggles and one-time raw `lily-...` secret reveal banner.
 - `Frontend/components/ApiKeyRow.tsx`: API key row displaying masked prefix, unboxed metadata, tabular request/token stats, and two-step revoke/delete confirmation.
 - `Frontend/components/ConversationConsole.tsx`: Two/three-column AI Companion console pairing `CompanionAvatar`, `CompanionVoiceBar`, `CompanionComposer`, WebChat stream, and `CompanionDrawer`.
-- `Frontend/components/CompanionAvatar.tsx`: Built-in GPU-animated SVG anime portrait reactive to role, emotion, speaking, thinking, and listening states.
+- `Frontend/components/CompanionAvatar.tsx`: Portrait display supporting uploaded/default/emote images, circular lily badge vs square frame toggle, and animated SVG fallback.
 - `Frontend/components/companionPortraitGeometry.ts`: Portrait theme palettes, SVG mouth/brow expression paths, and status label helpers.
 - `Frontend/components/CompanionVoiceBar.tsx`: Browser Web Speech synthesis controls (auto-speak toggle, voice selector, rate slider, replay/stop).
 - `Frontend/components/CompanionComposer.tsx`: WebChat message input bar with browser push-to-talk microphone dictation button.
@@ -102,6 +102,16 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `Frontend/components/UnifiedMemoryListPanel.tsx`: Categorized unified memory viewer listing Project & Coding Agent logs, categorized facts, and channel rolling summaries.
 - `Frontend/components/UnifiedMemoryComposer.tsx`: Inline composer for logging Project Notes or categorized facts directly from the Memory & Blueprint page.
 - `Frontend/components/BlueprintEditorPanel.tsx`: Per-workspace canonical Project Blueprint form with pending proposal approval/dismissal controls.
+- `Frontend/components/AgentProfileView.tsx`: Dedicated Agent Profile settings page in the Gear menu switching between `Profile & Rules` and `Emote Pool` tabs.
+- `Frontend/components/AgentProfileAnchorCard.tsx`: Portrait anchor card managing Default Lily artwork, custom uploads, SVG-only mode, and Circle/Square frame selection.
+- `Frontend/components/AgentProfileRuleList.tsx`: Reusable structured rule-list editor powering Do Rules and Don't Rules in Agent Profile.
+- `Frontend/components/AgentProfileRulesEditor.tsx`: Bio, Visual Appearance Lock editor, Speaking Style & Router Lock editor, personality traits, structured Do/Don't rules lists, and core instructions form.
+- `Frontend/components/SpeakingVoiceEditor.tsx`: Speaking archetype selector, expressiveness/kaomoji/technical balance toggles, Router Character Lock switch, signature expressions, and live voice preview.
+- `Frontend/components/AiEmoteDraftQueue.tsx`: Ephemeral AI emote review queue supporting label edits, regeneration, discard, and `Approve & Save` into capped emotion buckets.
+- `Frontend/components/AiEmoteStudio.tsx`: Single-emotion and batch-mood AI emote generator panel conditioned on Lily's active anchor image and Visual Appearance Lock.
+- `Frontend/components/EmotePoolPanel.tsx`: 10-emotion Emote Pool gallery with `10`-per-emotion cap lock, inline `AiEmoteStudio`, public website CORS endpoint copy, and media upload/delete.
+- `Frontend/utils/imageUploadPrep.ts`: Client-side image upload helper validating up to 2 MB, preserving animated GIF/WebP, and compressing oversized static PNG/JPEG to WebP.
+- `Frontend/utils/speakingVoicePresets.ts`: UI presets, defaults, and sample voice previews for Lily's speaking archetypes and kaomoji cadences.
 - `Frontend/hooks/useSystemProbe.ts`: Client hook fetching `/api/health`, `/api/env/probe`, `/api/lilyai/persistence/status`, Telegram polling, Discord Gateway, and MCP sync actions.
 - `Frontend/hooks/useLiveMonitor.ts`: Client hook polling `/api/lilyai/monitor/live` every 2 seconds while Live Monitor is active.
 - `Frontend/hooks/useMemberRoster.ts`: Client hook fetching `/api/lilyai/roster`, filtering, saving, deleting, and triggering roster syncs.
@@ -119,6 +129,9 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `Frontend/hooks/buildSettingsTiles.ts`: Pure mapper converting persistence, embedding probe, and health snapshots into Settings tiles.
 - `Frontend/hooks/useConversationSession.ts`: Client state hook hydrating recent 50 WebChat turns, deriving latest emotion, and managing auto-swap and role pinning.
 - `Frontend/hooks/useTaskRoles.ts`: Client state hook managing `/api/lilyai/roles/task*` CRUD, auto-swap toggle, and prompt routing simulation.
+- `Frontend/hooks/agentProfileApi.ts`: Fetch wrappers for `/api/lilyai/agent-profile*` including default anchor reset and AI emote preview generation.
+- `Frontend/hooks/useAiEmoteDrafts.ts`: Client hook managing ephemeral AI emote draft previews, label edits, regeneration, and `Approve & Save` transitions.
+- `Frontend/hooks/useAgentProfile.ts`: Client state hook managing Agent Profile, anchor mode, Emote Pool CRUD, and AI draft approval queue.
 - `Frontend/hooks/usePersistenceConsole.ts`: Client state hook polling `/api/lilyai/persistence/*` status, live embedding probe, hybrid search, and snapshot downloads.
 - `Frontend/types/system.ts`: Shared TypeScript contracts for app views, environment probes, health snapshots, and configured system tiles.
 - `Frontend/types/memory.ts`: Shared frontend TypeScript contracts for categorized Memory, Project Blueprints, proposals, and workspace options.
@@ -129,6 +142,7 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `Frontend/types/gateway.ts`: Shared frontend TypeScript contracts for platform API keys and gateway upstream provider status.
 - `Frontend/types/monitor.ts`: Shared TypeScript contracts for live monitor state, window totals, and usage chart series.
 - `Frontend/types/conversation.ts`: Shared frontend TypeScript contracts for conversation traces and model providers.
+- `Frontend/types/agentProfile.ts`: Shared frontend TypeScript contracts for Agent Profile, Do/Don't rules, instructions, and 10-category Emote Pool items.
 - `Frontend/types/persistence.ts`: Shared frontend TypeScript contracts for persistence telemetry and hybrid search results.
 - `Frontend/styles.css`: Tailwind CSS v4 imports, dark slate base canvas (`#0b1120`), typography theme tokens, and reduced-motion rules.
 - `Frontend/README.md`: Domain documentation for `Frontend`.
@@ -139,18 +153,29 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `LilyAi/AgentCore/agentCommands.ts`: Deterministic handlers for profiles, notes, preferences, feedback, memory, tasks, and help.
 - `LilyAi/AgentCore/agentConversationFlow.ts`: `runConversationalTurn()` executing planned dialogue turns and logging quality evaluations.
 - `LilyAi/AgentCore/agentRouteFlow.ts`: Scoped `/confirm` / `/cancel` resolution and route/write-confirmation staging.
+- `LilyAi/AgentProfile/types.ts`: Contracts for shared Agent Profile data, SpeakingVoiceConfig, visual anchor/frame modes, 10 Emote Pool categories, AI emote drafts, and `2 MB` image limit.
+- `LilyAi/AgentProfile/speakingVoice.ts`: Cute speaking archetypes (`sweet_bubbly`, `cozy_gentle`, `playful_idol`, `soft_polite`), expressiveness/kaomoji/technical balance options, and normalization helpers.
+- `LilyAi/AgentProfile/profileDefaults.ts`: Default LilyAi profile, Visual Appearance Lock, 10 emotion expression cues, bundled Lily anchor loader, and `EmoteCapError`.
+- `LilyAi/AgentProfile/imageValidation.ts`: Magic-byte binary image validator supporting PNG, JPEG, animated GIF, and WebP up to `2 MB` while rejecting SVG/malformed payloads.
+- `LilyAi/AgentProfile/openAiImageAdapter.ts`: OpenAI-compatible image adapter routing anchor binary + Visual Appearance Lock through `LLM_BASE_URL` (`/images/edits` with `/images/generations` fallback).
+- `LilyAi/AgentProfile/agentProfileStore.ts`: `createAgentProfileStore()` persisting base identity, speaking voice, anchor mode, frame style, rules, and capped Emote Pool with random selection.
+- `LilyAi/AgentProfile/index.ts`: Public barrel exports for `LilyAi/AgentProfile`.
 - `LilyAi/Behavior/behaviorEngine.ts`: `createBehaviorEngine()` missing-parameter prompts and 5-minute scoped write confirmations.
 - `LilyAi/Context/contextBuilder.ts`: `buildTurnContext()` assembling turn snapshots with Knowledge and Learning preferences.
 - `LilyAi/Conversation/types.ts`: Contracts for intents, speech acts, emotions, dialogue phases, styles, policy, and quality evaluations.
 - `LilyAi/Conversation/policy.ts`: `createConversationPolicyStore()` typed JSON/TypeScript policy and 5 dynamic styles (`casual`, `technical`, `companion`, `professional`, `creative`).
 - `LilyAi/Conversation/intentRecognizer.ts`: `analyzeConversationInput()` classifying user intent, emotion, speech act, topic, and style recommendation.
 - `LilyAi/Conversation/dialogueState.ts`: `createDialogueStateManager()` tracking per-conversation topic continuity, phases, and follow-ups.
-- `LilyAi/Conversation/promptBuilder.ts`: `buildConversationPlan()` creating structured LLM briefs and natural deterministic fallbacks.
-- `LilyAi/Conversation/feedbackEvaluator.ts`: `evaluateConversationTurn()` running six-point conversational quality checks.
+- `LilyAi/Conversation/voiceLockPrompt.ts`: Synthesizes Lily's cute speaking directives, enforces Router Character Lock headers, builds `/v1` gateway persona wrappers, and detects robotic phrasing leaks.
+- `LilyAi/Conversation/profilePromptSection.ts`: Formats shared `AgentProfileData` (bio, speaking voice, Do/Don't rules, instructions) with layered specialist skill-hat prompts.
+- `LilyAi/Conversation/promptBuilder.ts`: `buildConversationPlan()` creating structured LLM briefs and natural cute deterministic fallbacks.
+- `LilyAi/Conversation/feedbackEvaluator.ts`: `evaluateConversationTurn()` running quality and character-voice fidelity checks.
 - `LilyAi/Conversation/conversationEngine.ts`: `createConversationEngine()` standalone dialogue management coordinator.
 - `LilyAi/Conversation/index.ts`: Public barrel exports for `LilyAi/Conversation`.
 - `LilyAi/Database/schema.ts`: Drizzle ORM PostgreSQL schema with `pgvector(1536)` columns and category/project metadata across persisted LilyAi and MCP tables.
 - `LilyAi/Database/projectSchema.ts`: Drizzle ORM schema for `project_blueprints` and `project_memory_entries` (`pgvector(1536)`).
+- `LilyAi/Database/agentProfileSchema.ts`: Drizzle ORM schema for `agent_profile` and `agent_emote_pool`.
+- `LilyAi/Database/neonAgentProfileRepo.ts`: Neon DDL, repository CRUD, persistence hooks, and hydration helper for `agent_profile` and `agent_emote_pool`.
 - `LilyAi/Database/neonClient.ts`: `@neondatabase/serverless` HTTP client and idempotent schema/`pgvector`/GIN index bootstrapper.
 - `LilyAi/Database/secretCipher.ts`: AES-256-GCM encryption/decryption helper for MCP server auth payloads at rest.
 - `LilyAi/Database/embeddingService.ts`: OpenAI-compatible router `/embeddings` provider and live `probeEmbeddingStatus()` diagnostic (with optional Gemini fallback) feeding semantic vector recall.
@@ -250,6 +275,9 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `LilyAi/httpRosterRoutes.ts`: Express routes for `/roster`, `/roster/:discordUserId`, and `/roster/sync`.
 - `LilyAi/httpDocsRoutes.ts`: Express routes for `/docs/upload`, `/docs/unverified` (`?view=queue` summary & `:id` detail), `/rewrite`, and atomic `/verify` (`409` rewriting guards).
 - `LilyAi/httpRoleRoutes.ts`: Express routes under `/api/lilyai/roles/task*` for listing roles, toggling auto-swap, custom role CRUD, and routing simulation.
+- `LilyAi/httpAgentProfileGenRoutes.ts`: Express routes for `/agent-profile/emotes/generate/status` and single/batch AI emote preview generation.
+- `LilyAi/httpAgentProfileMediaRoutes.ts`: Express routes for 10-slot Emote Pool CRUD (`409` cap, upload/AI sources), random picking, binary `/media/:id` streaming, and public read-only CORS.
+- `LilyAi/httpAgentProfileRoutes.ts`: Express routes under `/api/lilyai/agent-profile*` for base profile CRUD, avatar upload/default/SVG reset, and mounting emote & generator routes.
 - `LilyAi/httpRouter.ts`: `createLilyAiExpressRouter()` exposing `/api/lilyai/*` endpoints.
 - `LilyAi/mcpToolRoutes.ts`: Registers `/search`, `/research`, `/ask`, `/uma`, `/tool`, `/mcp-sync` routes and read/write MCP tool role gating.
 - `LilyAi/projectToolWiring.ts`: Registers role-gated read tools (`project_blueprint_read`, `project_memory_recall`, `coding_history_read`, `memory_search_unified`) for owners, operators, and `/v1` read keys.
@@ -300,6 +328,9 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `Tests/codingAgentAndCloudflare.test.ts`: Unit and HTTP integration tests for Cloudflare `/v1/*` proxy routing, UI MCP connection secret masking, multi-server tool mirroring, auto-checkpoint + `agent/*` branch isolation, and Coding Agent self-healing/rollback.
 - `Tests/unifiedProjectMemory.test.ts`: Unit and HTTP integration tests for categorized memory (`telegram`, `discord`, `coding_agent`, `project`), Project Blueprints, confirmation proposals, role-gated read tools, and Coding Agent memory sync.
 - `Tests/taskRoleSwapping.test.ts`: Unit and HTTP integration tests for per-turn specialist/custom role swapping, casual chat auto-revert, security boundary preservation, and `/api/lilyai/roles/task*` endpoints.
+- `Tests/agentProfileAndEmotes.test.ts`: Unit and HTTP integration tests for magic-byte image validation, 10-per-emotion cap (`409`), random emote selection & fallback, cross-channel prompt injection, and public read-only CORS.
+- `Tests/visualAnchorAndAiEmotes.test.ts`: Unit and HTTP integration tests for default Lily artwork anchor, Visual Appearance Lock, OpenAI-compatible image edit adapter, circular badge frame persistence, and AI-sourced emotes.
+- `Tests/speakingVoiceAndRouterLock.test.ts`: Unit and HTTP integration tests for `SpeakingVoiceConfig` persistence, `ModelRouter` Character Lock enforcement across specialist swaps, robotic-phrasing evaluation, and per-key `/v1` Lily persona locking.
 
 ### `Telegram/` (Telegram Adapter, Full Bot API & Mobile Control)
 - `Telegram/types.ts`: Telegram configuration, update/outbound payload, and adapter contracts.

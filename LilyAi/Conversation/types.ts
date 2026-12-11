@@ -15,11 +15,15 @@ export type SpeechAct =
 
 export type EmotionSignal =
   | 'neutral'
-  | 'tired'
-  | 'frustrated'
-  | 'stressed'
+  | 'happy'
+  | 'sad'
+  | 'curious'
   | 'excited'
-  | 'curious';
+  | 'frustrated'
+  | 'tired'
+  | 'stressed'
+  | 'playful'
+  | 'surprised';
 
 export type ConversationStyleId =
   | 'casual'
@@ -82,6 +86,7 @@ export interface ConversationEvaluation {
   nonRepetitive: boolean;
   usefulFollowUp: boolean;
   noInventedContext: boolean;
+  characterVoiceConsistent?: boolean;
   notes: string[];
 }
 

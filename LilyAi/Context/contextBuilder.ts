@@ -1,3 +1,4 @@
+import type {AgentProfileData} from '../AgentProfile/index.ts';
 import type {KnowledgeEntry} from '../Knowledge/index.ts';
 import type {MemoryFact, MemoryTurn} from '../Memory/index.ts';
 import type {PersonalityProfile} from '../Personality/index.ts';
@@ -12,6 +13,7 @@ export interface TurnContext {
   role: RoleProfile;
   topic: TopicMatch;
   personality: PersonalityProfile;
+  agentProfile?: AgentProfileData;
   recentTurns: MemoryTurn[];
   channelActivity?: MemoryTurn[];
   relevantFacts: MemoryFact[];
@@ -31,6 +33,7 @@ export interface ContextInputs {
   role: RoleProfile;
   topic: TopicMatch;
   personality: PersonalityProfile;
+  agentProfile?: AgentProfileData;
   recentTurns: MemoryTurn[];
   channelActivity?: MemoryTurn[];
   relevantFacts: MemoryFact[];
@@ -50,6 +53,7 @@ export function buildTurnContext(inputs: ContextInputs): TurnContext {
     role: inputs.role,
     topic: inputs.topic,
     personality: inputs.personality,
+    agentProfile: inputs.agentProfile,
     recentTurns: inputs.recentTurns,
     channelActivity: inputs.channelActivity ?? [],
     relevantFacts: inputs.relevantFacts,

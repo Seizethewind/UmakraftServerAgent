@@ -1,4 +1,5 @@
 import type {Request, Response, Router} from 'express';
+import type {AgentProfileStore} from './AgentProfile/index.ts';
 import {normalizeMemoryCategory, normalizeProjectId, type MemoryStore} from './Memory/index.ts';
 import type {PersonalityManager, PersonalityTone} from './Personality/index.ts';
 import type {LilyTaskStatus, TaskManager} from './Task/index.ts';
@@ -20,6 +21,7 @@ export interface LilyAiStateDeps {
   memory: MemoryStore;
   personality: PersonalityManager;
   tasks: TaskManager;
+  agentProfile?: AgentProfileStore;
 }
 
 export function getBodyObject(
@@ -157,6 +159,15 @@ export function mountLilyAiStateRoutes(
       return;
     }
     const updated = personality.updateProfile(body);
+    if (updated.id === 'lily' && deps.agentProfile) {
+      deps.agentProfile.updateProfile({
+        name: updated.name,
+        roleTitle: updated.roleTitle,
+        tone: updated.tone,
+        traits: updated.traits,
+        doRules: body.behaviorRules !== undefined ? updated.behaviorRules : undefined,
+      });
+    }
     res.json({ok: true, data: updated});
   });
 }

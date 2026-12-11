@@ -1,15 +1,6 @@
 import type {McpStorageCallbacks} from '../../Mcp/types.ts';
-import {
-  deleteDialogueStateFromNeon,
-  deleteMcpServerFromNeon,
-  deletePersonalityProfileFromNeon,
-  deleteTaskFromNeon,
-  upsertDialogueStateToNeon,
-  upsertMcpServerToNeon,
-  upsertPersonalityProfileToNeon,
-  upsertSystemSettingToNeon,
-  upsertTaskToNeon,
-} from './neonConfigRepos.ts';
+import {deleteDialogueStateFromNeon, deleteMcpServerFromNeon, deletePersonalityProfileFromNeon, deleteTaskFromNeon, upsertDialogueStateToNeon, upsertMcpServerToNeon, upsertPersonalityProfileToNeon, upsertSystemSettingToNeon, upsertTaskToNeon} from './neonConfigRepos.ts';
+import {buildAgentProfileHooks, hydrateAgentProfileFromNeon} from './neonAgentProfileRepo.ts';
 import {loadAllStateFromNeon} from './neonHydration.ts';
 import {deleteKnowledgeFromNeon, loadKnowledgeFromNeon, upsertKnowledgeToNeon} from './neonKnowledgeRepo.ts';
 import {deletePreferenceFromNeon, insertEvaluationToNeon, insertFeedbackToNeon, upsertPreferenceToNeon} from './neonLearningRepo.ts';
@@ -19,13 +10,7 @@ import {deleteConversationSummariesFromNeon, deleteSummaryFromNeon, loadSummarie
 import {deleteUnverifiedDocFromNeon, loadUnverifiedDocsFromNeon, upsertUnverifiedDocToNeon} from './neonUnverifiedDocsRepo.ts';
 import {insertModelUsageToNeon, loadModelUsageFromNeon} from './neonUsageRepo.ts';
 import {deleteApiKeyFromNeon, incrementApiKeyUsageInNeon, loadApiKeysFromNeon, upsertApiKeyToNeon} from './neonApiKeysRepo.ts';
-import {
-  deleteBlueprintFromNeon,
-  deleteProjectMemoryFromNeon,
-  loadProjectStateFromNeon,
-  upsertBlueprintToNeon,
-  upsertProjectMemoryToNeon,
-} from './neonProjectMemoryRepo.ts';
+import {deleteBlueprintFromNeon, deleteProjectMemoryFromNeon, loadProjectStateFromNeon, upsertBlueprintToNeon, upsertProjectMemoryToNeon} from './neonProjectMemoryRepo.ts';
 import type {PersistenceTracker} from './persistenceGateway.ts';
 import type {LilyCoreStores} from './snapshotReaders.ts';
 
@@ -104,6 +89,7 @@ export function buildStorePersistenceHooks(tracker: PersistenceTracker) {
       onDeleteEntry: (id: string) =>
         tracker.runAsync(() => deleteProjectMemoryFromNeon(db(), id)),
     },
+    agentProfile: buildAgentProfileHooks(tracker),
   };
 }
 
@@ -178,6 +164,7 @@ export async function hydrateLilyFromNeon(
   if (projectState.blueprints.length > 0 || projectState.entries.length > 0) {
     stores.projectMemory?.hydrate(projectState);
   }
+  await hydrateAgentProfileFromNeon(bundle.db, stores.agentProfile);
   return true;
 }
 

@@ -44,6 +44,7 @@ export function ApiKeyRow({item, busy, onRevoke, onDelete}: ApiKeyRowProps) {
           {item.prefix} · {item.scope === 'read' ? 'Read & Docs' : 'Full MCP + Tools'} ·{' '}
           {item.injectKnowledge ? 'Docs On' : 'Docs Off'} ·{' '}
           {item.allowTools ? 'Tools On' : 'Tools Off'} ·{' '}
+          {item.enforceLilyCharacter ? 'Lily Voice Locked · ' : ''}
           <span className={isRevoked ? 'text-red-400' : 'text-emerald-400'}>
             {isRevoked ? 'Revoked' : 'Active'}
           </span>

@@ -13,6 +13,14 @@ export {
 } from './policy.ts';
 export type {ConversationPolicyStore} from './policy.ts';
 export {buildConversationPlan} from './promptBuilder.ts';
+export {
+  applyRouterCharacterLock,
+  buildGatewayLilyLockPrefix,
+  buildVoiceDirectiveLines,
+  CHARACTER_LOCK_HEADER,
+  detectRoboticPhrasing,
+  lockRouterPayload,
+} from './voiceLockPrompt.ts';
 export type {
   ChatMessage,
   ConversationEvaluation,

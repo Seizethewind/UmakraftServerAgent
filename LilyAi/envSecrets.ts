@@ -20,6 +20,7 @@ const SECRET_DEFINITIONS: ReadonlyArray<{
   {key: 'LLM_BASE_URL'},
   {key: 'LLM_API_KEY'},
   {key: 'LLM_MODEL'},
+  {key: 'LLM_IMAGE_MODEL'},
   {key: 'LLM_EMBEDDING_MODEL'},
   {key: 'LLM_FALLBACK_MODELS'},
   {key: 'DISCORD_BOT_TOKEN'},

@@ -1,5 +1,6 @@
 import type {McpSecretSyncer} from '../../Mcp/index.ts';
 import type {ToolRegistry} from '../../Tools/index.ts';
+import type {AgentProfileStore} from '../AgentProfile/index.ts';
 import type {BehaviorAction, BehaviorEngine, PendingConfirmation} from '../Behavior/index.ts';
 import {buildTurnContext} from '../Context/index.ts';
 import type {ConversationEngine} from '../Conversation/index.ts';
@@ -28,6 +29,7 @@ export interface AgentCoreDeps {
   topics: TopicClassifier;
   memory: MemoryStore;
   personality: PersonalityManager;
+  agentProfile?: AgentProfileStore;
   tasks: TaskManager;
   knowledge: KnowledgeStore;
   learning: LearningStore;
@@ -60,6 +62,9 @@ export interface AgentTrace {
   promptSnapshot: string;
   memoryRecorded: boolean;
   conversation?: ConversationTrace;
+  emoteUrl?: string | null;
+  emoteEmotion?: string;
+  avatarUrl?: string | null;
 }
 
 export interface AgentProcessResult {
@@ -106,6 +111,7 @@ export function createAgentCore(deps: AgentCoreDeps): AgentCore {
         };
     const ctx = buildTurnContext({
       message, role, topic: topicMatch, personality: activeProfile,
+      agentProfile: deps.agentProfile?.getProfile(),
       recentTurns: memory.getRecentTurns(message.conversationId, 6, message.senderId),
       channelActivity: memory.getRecentTurns(message.conversationId, 10).filter((t) => t.senderId !== message.senderId).slice(-4),
       relevantFacts: recalled.facts, relevantKnowledge: recalled.knowledge,
@@ -167,6 +173,9 @@ export function createAgentCore(deps: AgentCoreDeps): AgentCore {
     });
     deps.onTurnRecorded?.(message);
 
+    const detectedEmotion = conversationTrace?.emotion ?? 'neutral';
+    const portrait = deps.agentProfile?.resolvePortraitForEmotion(detectedEmotion);
+
     return {
       response,
       trace: {
@@ -175,6 +184,9 @@ export function createAgentCore(deps: AgentCoreDeps): AgentCore {
         topic: topicMatch.topic, confidence: topicMatch.confidence,
         behaviorAction, modelProvider, routeMatched, promptSnapshot: buildSystemPromptSnapshot(ctx),
         memoryRecorded: true, conversation: conversationTrace,
+        emoteUrl: portrait?.mediaUrl ?? null,
+        emoteEmotion: portrait?.matchedEmotion ?? detectedEmotion,
+        avatarUrl: deps.agentProfile?.getEffectiveAvatarUrl() ?? null,
       },
     };
   }

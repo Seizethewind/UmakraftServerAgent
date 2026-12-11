@@ -23,13 +23,14 @@ export function ApiKeyCreateBanner({
   const [scope, setScope] = useState<ApiKeyScope>('read_write');
   const [injectKnowledge, setInjectKnowledge] = useState(true);
   const [allowTools, setAllowTools] = useState(true);
+  const [enforceLilyCharacter, setEnforceLilyCharacter] = useState(false);
   const [copied, setCopied] = useState(false);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed || submitting) return;
-    const ok = await onCreate({name: trimmed, scope, injectKnowledge, allowTools});
+    const ok = await onCreate({name: trimmed, scope, injectKnowledge, allowTools, enforceLilyCharacter});
     if (ok) {
       setName('');
       setCopied(false);
@@ -149,7 +150,16 @@ export function ApiKeyCreateBanner({
               onChange={(e) => setAllowTools(e.target.checked)}
               className="h-4 w-4 rounded border-slate-700 bg-slate-950 text-blue-600"
             />
-            <span>Enable server MCP & web tools</span>
+            <span>Enable server MCP &amp; web tools</span>
+          </label>
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={enforceLilyCharacter}
+              onChange={(e) => setEnforceLilyCharacter(e.target.checked)}
+              className="h-4 w-4 rounded border-slate-700 bg-slate-950 text-blue-600"
+            />
+            <span>Force Lily character voice</span>
           </label>
         </div>
       </form>

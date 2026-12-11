@@ -1,5 +1,6 @@
 import {neon, type NeonQueryFunction} from '@neondatabase/serverless';
 import {drizzle, type NeonHttpDatabase} from 'drizzle-orm/neon-http';
+import {AGENT_PROFILE_DDL_STATEMENTS} from './neonAgentProfileRepo.ts';
 import {API_KEYS_DDL_STATEMENTS} from './neonApiKeysRepo.ts';
 import {buildProjectMemoryDdl} from './neonProjectMemoryRepo.ts';
 import {ROSTER_DDL_STATEMENTS} from './neonRosterRepo.ts';
@@ -153,6 +154,7 @@ async function bootstrapTables(
     ...SUMMARY_DDL_STATEMENTS,
     ...UNVERIFIED_DOCS_DDL_STATEMENTS,
     ...API_KEYS_DDL_STATEMENTS,
+    ...AGENT_PROFILE_DDL_STATEMENTS,
     ...buildProjectMemoryDdl(pgvectorEnabled),
   ]) {
     await sql.query(stmt);

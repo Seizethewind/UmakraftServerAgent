@@ -1,7 +1,9 @@
 import type {McpSecretSyncer} from '../../Mcp/index.ts';
 import type {ToolRegistry} from '../../Tools/index.ts';
+import type {AgentProfileStore} from '../AgentProfile/index.ts';
 import type {PersistenceTracker, UsageLogStore} from '../Database/index.ts';
 import {buildCodingProjectContext} from '../CodingAgent/projectMemorySync.ts';
+import {buildGatewayLilyLockPrefix} from '../Conversation/index.ts';
 import type {KnowledgeStore} from '../Knowledge/knowledgeStore.ts';
 import type {ProjectBlueprintStore} from '../Memory/index.ts';
 import type {LlmChatMessage, ModelRouter} from '../ModelRouter/index.ts';
@@ -30,6 +32,7 @@ export interface CodingExecutorDeps {
   resilience?: RouterResilienceStore;
   taskSessions?: CodingTaskSessionStore;
   gateway?: GatewayRuntime;
+  agentProfile?: AgentProfileStore;
   maxContextChars?: number;
 }
 
@@ -55,6 +58,10 @@ export async function executeCodingChatCompletion(params: {
   const {callerSystemPrompt, history} = normalizeIncomingConversation(request.messages);
 
   let systemPrompt = callerSystemPrompt;
+  if (key.enforceLilyCharacter) {
+    const lilyPrefix = buildGatewayLilyLockPrefix(deps.agentProfile?.getProfile());
+    systemPrompt = systemPrompt ? `${lilyPrefix}\n\n${systemPrompt}` : lilyPrefix;
+  }
   if (key.injectKnowledge) {
     const query = extractLatestUserQuery(request.messages);
     const [rag, projCtx] = await Promise.all([

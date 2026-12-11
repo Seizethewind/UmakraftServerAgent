@@ -6,6 +6,7 @@ import express, {
 } from 'express';
 import type {McpSecretSyncer} from '../../Mcp/index.ts';
 import type {ToolRegistry} from '../../Tools/index.ts';
+import type {AgentProfileStore} from '../AgentProfile/index.ts';
 import type {PersistenceTracker, UsageLogStore} from '../Database/index.ts';
 import type {KnowledgeStore} from '../Knowledge/knowledgeStore.ts';
 import type {ProjectBlueprintStore} from '../Memory/index.ts';
@@ -29,6 +30,7 @@ export interface OpenAiGatewayDeps {
   resilience?: RouterResilienceStore;
   taskSessions?: CodingTaskSessionStore;
   gateway?: GatewayRuntime;
+  agentProfile?: AgentProfileStore;
 }
 
 interface AuthedRequest extends Request {

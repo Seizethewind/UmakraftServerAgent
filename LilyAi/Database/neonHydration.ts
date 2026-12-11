@@ -16,22 +16,10 @@ import type {ChannelName} from '../types.ts';
 import type {LilyNeonDb} from './neonClient.ts';
 import {loadLearningFromNeon} from './neonLearningRepo.ts';
 import {
-  conversationEvaluations,
-  dialogueStates,
-  feedbackEntries,
-  knowledgeEntries,
-  learningPreferences,
-  mcpServers,
-  memoryFacts,
-  memoryTurns,
-  memberRoster,
-  personalityProfiles,
-  platformApiKeys,
-  projectBlueprints,
-  projectMemoryEntries,
-  systemSettings,
-  tasks,
-  unverifiedDocs,
+  agentEmotePool, conversationEvaluations, dialogueStates, feedbackEntries, knowledgeEntries,
+  learningPreferences, mcpServers, memoryFacts, memoryTurns, memberRoster,
+  personalityProfiles, platformApiKeys, projectBlueprints, projectMemoryEntries,
+  systemSettings, tasks, unverifiedDocs,
 } from './schema.ts';
 import type {RosterSyncReport} from '../Roster/types.ts';
 import {decryptJsonPayload} from './secretCipher.ts';
@@ -52,6 +40,7 @@ export interface PersistenceCounts {
   platformApiKeys: number;
   projectBlueprints?: number;
   projectMemoryEntries?: number;
+  agentEmotes?: number;
 }
 
 export async function queryNeonTableCounts(
@@ -71,8 +60,7 @@ export async function queryNeonTableCounts(
     rosterC,
     unverifiedC,
     apiKeysC,
-    bpC,
-    pmC,
+    bpC, pmC, emoteC,
   ] = await Promise.all([
     db.select({c: count()}).from(memoryTurns),
     db.select({c: count()}).from(memoryFacts),
@@ -89,6 +77,7 @@ export async function queryNeonTableCounts(
     db.select({c: count()}).from(platformApiKeys),
     db.select({c: count()}).from(projectBlueprints),
     db.select({c: count()}).from(projectMemoryEntries),
+    db.select({c: count()}).from(agentEmotePool),
   ]);
 
   return {
@@ -107,6 +96,7 @@ export async function queryNeonTableCounts(
     platformApiKeys: Number(apiKeysC[0]?.c ?? 0),
     projectBlueprints: Number(bpC[0]?.c ?? 0),
     projectMemoryEntries: Number(pmC[0]?.c ?? 0),
+    agentEmotes: Number(emoteC[0]?.c ?? 0),
   };
 }
 

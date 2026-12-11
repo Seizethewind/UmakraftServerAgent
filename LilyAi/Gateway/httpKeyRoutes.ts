@@ -45,9 +45,11 @@ export function mountLilyAiGatewayKeyRoutes(
       typeof body.injectKnowledge === 'boolean' ? body.injectKnowledge : true;
     const allowTools =
       typeof body.allowTools === 'boolean' ? body.allowTools : true;
+    const enforceLilyCharacter =
+      typeof body.enforceLilyCharacter === 'boolean' ? body.enforceLilyCharacter : false;
 
     try {
-      const created = apiKeys.createKey({name, scope, injectKnowledge, allowTools});
+      const created = apiKeys.createKey({name, scope, injectKnowledge, allowTools, enforceLilyCharacter});
       res.status(201).json({ok: true, data: created});
     } catch (error) {
       res.status(400).json({

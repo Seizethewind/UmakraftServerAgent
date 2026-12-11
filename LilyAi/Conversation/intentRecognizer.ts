@@ -10,10 +10,14 @@ import type {
 } from './types.ts';
 
 const EMOTION_PATTERNS: Array<[EmotionSignal, RegExp]> = [
-  ['tired', /\b(tired|exhausted|drained|burnout|burnt out|sleepy|long day)\b|😭|😩|🥱/i],
+  ['sad', /\b(sad|down|lonely|heartbroken|depressed|crying|cry|upset|hurt|grief|miss you|feeling blue)\b|😢|😭|💔|😞|😔/i],
+  ['tired', /\b(tired|exhausted|drained|burnout|burnt out|sleepy|long day)\b|😩|🥱|😴/i],
   ['frustrated', /\b(stuck|annoyed|frustrated|broken|bug|failing|again|hate|ugh)\b|😤|😠|🤦/i],
   ['stressed', /\b(stressed|overwhelmed|anxious|worried|deadline|panic)\b|😰|😥/i],
-  ['excited', /\b(awesome|yay|worked|fixed|excited|love|happy|great|nice)\b|🎉|🥳|😄|❤️/i],
+  ['surprised', /\b(whoa|woah|wait what|no way|omg|shocked|surprised|unbelievable)\b|😮|😲|🤯/i],
+  ['playful', /\b(haha|hehe|lol|lmao|tease|joking|kidding|silly|boop|blep)\b|😜|😝|😏|🤭/i],
+  ['excited', /\b(awesome|yay|woohoo|pumped|hyped|thrilled|excited|stoked)\b|🎉|🥳|🔥/i],
+  ['happy', /\b(happy|glad|cheerful|smiling|grateful|love|worked|fixed|great|nice)\b|😊|😄|😁|❤️|💕/i],
   ['curious', /\b(wonder|curious|brainstorm|idea|imagine|what if|how does|why does)\b|🤔/i],
 ];
 
@@ -91,7 +95,7 @@ function pickStyle(
 ): ConversationStyleId {
   if (speechAct === 'opening') return 'casual';
   if (CREATIVE_PATTERN.test(text)) return 'creative';
-  if (intent === 'emotional' || emotion === 'tired' || emotion === 'stressed') {
+  if (intent === 'emotional' || emotion === 'tired' || emotion === 'stressed' || emotion === 'sad') {
     return 'companion';
   }
   if (intent === 'technical') {
@@ -122,7 +126,7 @@ export function analyzeConversationInput(params: {
   if (trimmed.split(/\s+/).length <= 2 && /^(it|this|that|hmm|uh|help|why)\??$/i.test(trimmed)) {
     intent = 'ambiguous';
     confidence = 0.78;
-  } else if (emotion === 'tired' || emotion === 'frustrated' || emotion === 'stressed') {
+  } else if (emotion === 'sad' || emotion === 'tired' || emotion === 'frustrated' || emotion === 'stressed') {
     intent = 'emotional';
     confidence = 0.88;
   } else if (TECHNICAL_PATTERN.test(trimmed)) {

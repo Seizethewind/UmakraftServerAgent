@@ -100,6 +100,7 @@ async function probeModelProvider(
       context: buildProbeContext(),
       fallbackText: '__PROBE_FALLBACK__',
       skipTelemetry: true,
+      bypassCharacterLock: true,
     });
 
     if (out.providerId !== providerId) {

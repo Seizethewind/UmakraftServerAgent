@@ -74,6 +74,9 @@ export interface AgentProcessPayload {
     modelProvider: string;
     routeMatched?: string;
     conversation?: ConversationTraceSnapshot;
+    emoteUrl?: string | null;
+    emoteEmotion?: string;
+    avatarUrl?: string | null;
   };
 }
 
@@ -90,6 +93,8 @@ export interface ChatTurnItem {
   timestamp: string;
   conversation?: ConversationTraceSnapshot;
   feedbackSent?: 'positive' | 'negative';
+  emoteUrl?: string | null;
+  emoteEmotion?: string;
 }
 
 export interface ModelProviderItem {

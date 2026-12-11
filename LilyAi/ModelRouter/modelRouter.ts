@@ -1,5 +1,6 @@
+import type {AgentProfileData} from '../AgentProfile/index.ts';
 import type {TurnContext} from '../Context/index.ts';
-import type {ConversationPlan} from '../Conversation/index.ts';
+import {lockRouterPayload, type ConversationPlan} from '../Conversation/index.ts';
 import type {LlmChatMessage, LlmToolCall, LlmToolDefinition} from './toolTypes.ts';
 
 export type {LlmChatMessage, LlmToolCall, LlmToolDefinition};
@@ -12,6 +13,7 @@ export interface ModelProviderInput {
   tools?: LlmToolDefinition[];
   messagesOverride?: LlmChatMessage[];
   systemPromptOverride?: string;
+  bypassCharacterLock?: boolean;
   temperature?: number;
   timeoutMs?: number;
   skipTelemetry?: boolean;
@@ -70,6 +72,7 @@ export interface ModelProviderSummary {
 
 export interface ModelRouterOptions {
   onUsage?: (event: ModelUsageEvent) => void;
+  getAgentProfile?: () => AgentProfileData;
 }
 
 export interface ModelRouter {
@@ -141,7 +144,8 @@ export function createModelRouter(options: ModelRouterOptions = {}): ModelRouter
     return {working: activeCount > 0, activeCount, startedAt, providerId: active?.id ?? activeId, modelName: active?.modelName ?? 'unknown', lastEvent};
   }
 
-  async function generate(input: ModelProviderInput): Promise<ModelProviderOutput> {
+  async function generate(rawInput: ModelProviderInput): Promise<ModelProviderOutput> {
+    const input = lockRouterPayload(rawInput, options.getAgentProfile?.());
     const active = providers.get(activeId);
     const startMs = Date.now();
     if (!input.skipTelemetry) {

@@ -1,5 +1,7 @@
 import {useEffect, useState} from 'react';
+import {Circle, Square} from 'lucide-react';
 import {motion, useReducedMotion} from 'motion/react';
+import type {AvatarFrame} from '../types/agentProfile.ts';
 import type {ProfileId} from '../types/conversation.ts';
 import {
   formatCompanionStateLabel,
@@ -15,6 +17,9 @@ interface CompanionAvatarProps {
   speaking: boolean;
   listening: boolean;
   companionName?: string;
+  portraitUrl?: string | null;
+  avatarFrame?: AvatarFrame;
+  onToggleAvatarFrame?: () => void;
 }
 
 export function CompanionAvatar({
@@ -24,10 +29,18 @@ export function CompanionAvatar({
   speaking,
   listening,
   companionName,
+  portraitUrl,
+  avatarFrame = 'circle',
+  onToggleAvatarFrame,
 }: CompanionAvatarProps) {
   const reducedMotion = useReducedMotion();
   const [blinking, setBlinking] = useState(false);
   const [mouthOpen, setMouthOpen] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [portraitUrl]);
 
   useEffect(() => {
     if (reducedMotion) return;
@@ -70,9 +83,27 @@ export function CompanionAvatar({
     <div className="flex flex-col items-center rounded-2xl border border-slate-800 bg-slate-950 p-4">
       <div
         className="relative flex w-full items-center justify-center overflow-hidden rounded-xl border border-slate-800/80 bg-slate-900/70 py-3"
-        style={{backgroundImage: `radial-gradient(circle at 50% 42%, ${theme.glow}, transparent 68%)`}}
+        style={{
+          backgroundImage:
+            avatarFrame === 'circle' && portraitUrl && !imgFailed
+              ? 'radial-gradient(circle at 50% 45%, rgba(244, 114, 182, 0.22), transparent 68%)'
+              : `radial-gradient(circle at 50% 42%, ${theme.glow}, transparent 68%)`,
+        }}
       >
-        <svg viewBox="0 0 240 240" className="h-56 w-56 sm:h-60 sm:w-60 select-none" role="img" aria-label={`${displayName} animated portrait (${statusLabel})`}>
+        {portraitUrl && !imgFailed ? (
+          <img
+            src={portraitUrl}
+            alt={`${displayName} portrait (${statusLabel})`}
+            referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
+            className={`h-56 w-56 sm:h-60 sm:w-60 object-cover select-none transition-all ${
+              avatarFrame === 'circle'
+                ? 'rounded-full ring-2 ring-pink-300/50 shadow-sm'
+                : 'rounded-xl'
+            }`}
+          />
+        ) : (
+          <svg viewBox="0 0 240 240" className="h-56 w-56 sm:h-60 sm:w-60 select-none" role="img" aria-label={`${displayName} animated portrait (${statusLabel})`}>
           <motion.g
             animate={
               reducedMotion
@@ -134,11 +165,26 @@ export function CompanionAvatar({
             <circle cx="151" cy="70" r="3.5" fill="#fef08a" />
           </motion.g>
         </svg>
+        )}
       </div>
 
       <div className="mt-3 flex w-full items-center justify-between gap-2 px-1 text-xs">
         <span className="font-semibold text-slate-100">{displayName}</span>
-        <span className="font-medium text-slate-400">{statusLabel}</span>
+        <div className="flex items-center gap-2">
+          <span className="font-medium text-slate-400">{statusLabel}</span>
+          {onToggleAvatarFrame && portraitUrl && !imgFailed && (
+            <button
+              type="button"
+              onClick={onToggleAvatarFrame}
+              aria-pressed={avatarFrame === 'circle'}
+              title={avatarFrame === 'circle' ? 'Switch to rounded square frame' : 'Switch to circular lily badge frame'}
+              className="inline-flex h-7 items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 px-2 text-[11px] font-medium text-slate-300 hover:border-slate-700 hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {avatarFrame === 'circle' ? <Circle className="h-3 w-3 text-pink-300" aria-hidden="true" /> : <Square className="h-3 w-3" aria-hidden="true" />}
+              <span>{avatarFrame === 'circle' ? 'Badge' : 'Square'}</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

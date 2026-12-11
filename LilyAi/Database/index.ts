@@ -116,3 +116,13 @@ export {
   loadApiKeysFromNeon,
   upsertApiKeyToNeon,
 } from './neonApiKeysRepo.ts';
+export {
+  AGENT_PROFILE_DDL_STATEMENTS,
+  buildAgentProfileHooks,
+  countAgentEmotesFromNeon,
+  deleteAgentEmoteFromNeon,
+  hydrateAgentProfileFromNeon,
+  insertAgentEmoteToNeon,
+  loadAgentProfileFromNeon,
+  upsertAgentProfileToNeon,
+} from './neonAgentProfileRepo.ts';

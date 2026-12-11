@@ -8,6 +8,7 @@ export interface PlatformApiKeyItem {
   scope: ApiKeyScope;
   injectKnowledge: boolean;
   allowTools: boolean;
+  enforceLilyCharacter: boolean;
   status: ApiKeyStatus;
   requestCount: number;
   promptTokens: number;
@@ -29,6 +30,7 @@ export interface CreateApiKeyPayload {
   scope: ApiKeyScope;
   injectKnowledge: boolean;
   allowTools: boolean;
+  enforceLilyCharacter?: boolean;
 }
 
 export interface CreatedApiKeySecret {

@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {ArrowLeft} from 'lucide-react';
+import {AgentProfileView} from './components/AgentProfileView.tsx';
 import {WebChatCloudIcon} from './components/AppIcons.tsx';
 import {ApiKeysView} from './components/ApiKeysView.tsx';
 import {BootSplash} from './components/BootSplash.tsx';
@@ -87,6 +88,13 @@ export default function App() {
           />
         )}
 
+        {activeView === 'agent-profile' && (
+          <AgentProfileView
+            onBack={() => setActiveView('home')}
+            onProfileChanged={() => void session.refreshAssistantMeta()}
+          />
+        )}
+
         {activeView === 'webchat' && (
           <section className="mx-auto max-w-7xl px-6 py-8 space-y-6">
             <div className="flex items-center gap-3">
@@ -114,10 +122,13 @@ export default function App() {
               sending={session.sending}
               errorText={session.chatError}
               latestEmotion={session.latestEmotion}
+              latestPortraitUrl={session.latestPortraitUrl}
+              avatarFrame={session.avatarFrame}
               onToggleAutoSwap={session.toggleAutoSwap}
               onProfileChange={session.changeProfile}
               onSendMessage={session.sendMessage}
               onResetSession={session.resetSession}
+              onToggleAvatarFrame={() => void session.toggleAvatarFrame()}
             />
           </section>
         )}

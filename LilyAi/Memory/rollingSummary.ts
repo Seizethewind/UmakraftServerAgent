@@ -168,6 +168,7 @@ export async function summarizeOverflowTurns(params: {
           builtAt: new Date().toISOString(),
         },
         fallbackText,
+        bypassCharacterLock: true,
       });
       if (res.text.trim()) summaryText = res.text.trim().slice(0, 900);
     } catch {

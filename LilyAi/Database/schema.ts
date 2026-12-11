@@ -180,6 +180,7 @@ export const platformApiKeys = pgTable('platform_api_keys', {
   scope: text('scope').notNull(),
   injectKnowledge: boolean('inject_knowledge').notNull(),
   allowTools: boolean('allow_tools').notNull(),
+  enforceLilyCharacter: boolean('enforce_lily_character').notNull().default(false),
   status: text('status').notNull(),
   requestCount: integer('request_count').notNull(),
   promptTokens: integer('prompt_tokens').notNull(),
@@ -190,4 +191,5 @@ export const platformApiKeys = pgTable('platform_api_keys', {
 });
 
 export {projectBlueprints, projectMemoryEntries} from './projectSchema.ts';
+export {agentEmotePool, agentProfileTable} from './agentProfileSchema.ts';
 

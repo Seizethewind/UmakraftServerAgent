@@ -1,5 +1,7 @@
+import {buildDefaultSpeakingVoice, normalizeSpeakingVoice} from '../AgentProfile/index.ts';
 import type {TurnContext} from '../Context/index.ts';
 import type {ConversationEvaluation, ConversationPlan} from './types.ts';
+import {detectRoboticPhrasing} from './voiceLockPrompt.ts';
 
 function normalizeWords(text: string): Set<string> {
   return new Set(
@@ -35,12 +37,14 @@ export function evaluateConversationTurn(params: {
     Array.from(topicWords).some((w) => replyWords.has(w)) ||
     cleanReply.length > 20;
 
-  const isOverlyFormal = /\b(furthermore|in conclusion|regarding your inquiry)\b/i.test(cleanReply);
+  const hasRoboticLeak = detectRoboticPhrasing(cleanReply);
+  const voice = normalizeSpeakingVoice(ctx.agentProfile?.speakingVoice, buildDefaultSpeakingVoice());
+  const characterVoiceConsistent = !hasRoboticLeak;
   const appropriateTone = !(
-    (plan.style.id === 'casual' || plan.style.id === 'companion') &&
-    isOverlyFormal
+    ((plan.style.id === 'casual' || plan.style.id === 'companion') && hasRoboticLeak) ||
+    (voice.forceRouterLock && hasRoboticLeak)
   );
-  if (!appropriateTone) notes.push('Tone sounded too formal for casual/companion context.');
+  if (!appropriateTone) notes.push('Tone sounded too formal or robotic for Lily character lock.');
 
   const prevReplies = ctx.recentTurns.slice(-3).map((t) => t.replyText.trim().toLowerCase());
   const nonRepetitive = !prevReplies.includes(lowerReply);
@@ -61,6 +65,7 @@ export function evaluateConversationTurn(params: {
     nonRepetitive,
     usefulFollowUp,
     noInventedContext,
+    characterVoiceConsistent,
     notes,
   };
 }

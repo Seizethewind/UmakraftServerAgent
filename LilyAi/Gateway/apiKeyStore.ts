@@ -57,6 +57,7 @@ export function createApiKeyStore(options: ApiKeyStoreOptions = {}): ApiKeyStore
       status: (item.status === 'revoked' ? 'revoked' : 'active') as ApiKeyStatus,
       injectKnowledge: Boolean(item.injectKnowledge),
       allowTools: Boolean(item.allowTools),
+      enforceLilyCharacter: Boolean(item.enforceLilyCharacter),
       requestCount: Math.max(0, Number(item.requestCount) || 0),
       promptTokens: Math.max(0, Number(item.promptTokens) || 0),
       completionTokens: Math.max(0, Number(item.completionTokens) || 0),
@@ -79,6 +80,7 @@ export function createApiKeyStore(options: ApiKeyStoreOptions = {}): ApiKeyStore
       scope: normalizeScope(input.scope),
       injectKnowledge: input.injectKnowledge ?? true,
       allowTools: input.allowTools ?? true,
+      enforceLilyCharacter: input.enforceLilyCharacter ?? false,
       status: 'active',
       requestCount: 0,
       promptTokens: 0,
@@ -131,6 +133,7 @@ export function createApiKeyStore(options: ApiKeyStoreOptions = {}): ApiKeyStore
           scope: item.scope,
           injectKnowledge: item.injectKnowledge,
           allowTools: item.allowTools,
+          enforceLilyCharacter: Boolean(item.enforceLilyCharacter),
         };
       }
     }
@@ -144,6 +147,7 @@ export function createApiKeyStore(options: ApiKeyStoreOptions = {}): ApiKeyStore
         scope: 'read_write',
         injectKnowledge: true,
         allowTools: true,
+        enforceLilyCharacter: false,
         isEnvKey: true,
       };
     }

@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {Activity, Code2, FileText, Home, KeyRound, Layers, RefreshCw, Settings, Sparkles, Users} from 'lucide-react';
+import {Activity, Code2, FileText, Home, KeyRound, Layers, RefreshCw, Settings, Sparkles, UserCircle2, Users} from 'lucide-react';
 import type {AppView} from '../types/system.ts';
 import {
   CrossedWrenchesIcon,
@@ -23,6 +23,7 @@ const MENU_ITEMS: ReadonlyArray<{id: AppView; label: string}> = [
   {id: 'coding-agent', label: 'Coding Agent'},
   {id: 'memory', label: 'Memory & Blueprint'},
   {id: 'roles', label: 'Task Roles'},
+  {id: 'agent-profile', label: 'Agent Profile'},
   {id: 'webchat', label: 'WebChat'},
   {id: 'config', label: 'Config'},
   {id: 'settings', label: 'Settings'},
@@ -36,6 +37,7 @@ function MenuItemIcon({id}: {id: AppView}) {
   if (id === 'coding-agent') return <Code2 className="h-5 w-5 text-blue-400 shrink-0" aria-hidden="true" />;
   if (id === 'memory') return <Layers className="h-5 w-5 text-violet-400 shrink-0" aria-hidden="true" />;
   if (id === 'roles') return <Sparkles className="h-5 w-5 text-cyan-400 shrink-0" aria-hidden="true" />;
+  if (id === 'agent-profile') return <UserCircle2 className="h-5 w-5 text-blue-400 shrink-0" aria-hidden="true" />;
   if (id === 'webchat') return <WebChatCloudIcon className="h-6 w-6 text-blue-400 shrink-0" />;
   if (id === 'config') return <CrossedWrenchesIcon className="h-6 w-6 text-slate-200 shrink-0" />;
   if (id === 'settings') return <Settings className="h-5 w-5 text-slate-200 shrink-0" aria-hidden="true" />;

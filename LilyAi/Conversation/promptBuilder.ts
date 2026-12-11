@@ -1,12 +1,8 @@
 import type {TurnContext} from '../Context/index.ts';
+import {buildAgentIdentityLines} from './profilePromptSection.ts';
 import type {
-  ChatMessage,
-  ConversationPlan,
-  ConversationPolicy,
-  DialogueState,
-  IntentAnalysis,
-  ResponseStrategyMode,
-  StyleProfile,
+  ChatMessage, ConversationPlan, ConversationPolicy, DialogueState,
+  IntentAnalysis, ResponseStrategyMode, StyleProfile,
 } from './types.ts';
 
 function buildChatMessages(ctx: TurnContext): ChatMessage[] {
@@ -65,22 +61,15 @@ function buildSystemPrompt(params: {
           })
           .join('\n\n')
       : '';
-  const rules = ctx.personality.behaviorRules.join(' ');
-  const isWarmCompanion =
-    ctx.personality.tone === 'warm' || ctx.personality.tone === 'playful';
-
+  const identityLines = buildAgentIdentityLines(ctx, analysis.emotion);
   const speakerCard = formatSpeakerRosterCard(ctx);
   const lines = [
-    `You are ${ctx.personality.name}, chatting naturally on ${ctx.message.channel}.`,
+    ...identityLines,
     `Active speaker: ${speakerLabel} (account ID: ${ctx.message.senderId}, role: ${ctx.role.id}). Treat each member as a separate individual and address ${speakerLabel} directly when natural.`,
     speakerCard,
-    isWarmCompanion
-      ? 'Personality: warm, playful friend who talks like a real person in chat—relaxed, curious, supportive, never stiff or robotic.'
-      : `Persona: ${ctx.personality.roleTitle} (${ctx.personality.traits.join(', ')}).`,
     `Style: ${style.label} — ${style.guidance}`,
     'Length & energy: match the user naturally. Keep casual hellos and quick banter short and breezy (1-2 sentences); go deeper only when they write more or ask for detail.',
     'Never mention profile IDs, router status, turn counts, or command menus like /help unless the user explicitly asks.',
-    rules ? `Rules: ${rules}` : '',
     analysis.emotion !== 'neutral'
       ? `Mood cue: ${speakerLabel} seems ${analysis.emotion}; respond with matching care (${strategyMode}).`
       : '',
@@ -110,42 +99,51 @@ function buildConversationalFallback(params: {
   const prevTurn = ctx.recentTurns[ctx.recentTurns.length - 1];
 
   if (analysis.speechAct === 'closing') {
-    return 'Anytime! Get some good rest, and ping me whenever you want to hang out or pick this back up.';
+    return 'Anytime~ Get some good rest, and ping me whenever you want to hang out or pick this back up! (✿◠‿◠)';
   }
   if (analysis.speechAct === 'opening') {
     return prevTurn
-      ? 'Hey again! Good to see you—what are you up to now?'
-      : 'Hey!! Good to see you—how is your day going so far?';
+      ? 'Hey again~! Good to see you—what are you up to right now?'
+      : 'Hey~!! So good to see you—how is your day going so far? (✿◠‿◠)';
   }
   if (strategyMode === 'clarify') {
-    return 'Wait, give me a tiny bit more context—what are we looking at right now?';
+    return 'Ooh, wait—give me a tiny bit more context! What are we looking at right now?';
   }
   if (/backend|api|server|database|endpoint/.test(lower)) {
-    const continuing = prevTurn ? 'Ohhh, the backend is acting up again?' : 'Sounds like a tricky backend snag.';
-    return `${continuing} Is it a route failing, auth, or something else acting weird?`;
+    const continuing = prevTurn ? 'Aww, is the backend acting up again~?' : 'Ooh, sounds like a tricky backend snag~';
+    return `${continuing} Is a route failing, auth tripping up, or something else acting weird?`;
+  }
+  if (analysis.emotion === 'sad') {
+    return "Aww, I'm really sorry you're feeling down right now~ I'm right here with you—do you want to talk through what's weighing on you, or take your mind off it?";
   }
   if (analysis.emotion === 'tired' || analysis.emotion === 'stressed') {
-    return "Aww, sounds like you've had a heavy day! Take a quick breather if you can—what's been draining you?";
+    return "Aww, sounds like you've had such a heavy day~ Take a gentle breather if you can—what's been draining you?";
   }
   if (analysis.emotion === 'frustrated') {
-    return 'Ugh, I feel that—nothing drains energy faster than hitting the same snag. Want to vent about it or look at what broke together?';
+    return 'Ugh, I feel that—nothing drains energy faster than hitting the same snag~ Want to vent about it or look at what broke together?';
   }
-  if (analysis.emotion === 'excited') {
-    return 'Nice!! Love hearing wins like that—what happened?';
+  if (analysis.emotion === 'excited' || analysis.emotion === 'happy') {
+    return 'Yay~!! Love hearing bright energy like that—tell me what happened! (｡•̀ᴗ-)✧';
+  }
+  if (analysis.emotion === 'playful') {
+    return 'Hehe~, I like that energy! What kind of mischief are we getting into today?';
+  }
+  if (analysis.emotion === 'surprised') {
+    return 'Whoa, wait—seriously?! Tell me what just happened!';
   }
   if (analysis.styleRecommendation === 'creative') {
-    return `Ooh, that sounds fun to riff on! What vibe are you leaning toward for ${topic}?`;
+    return `Ooh, that sounds super fun to riff on~ What vibe are you leaning toward for ${topic}?`;
   }
   if (strategyMode === 'explanatory' || analysis.intent === 'technical') {
-    return `Gotcha—for ${topic}, drop the exact error or behavior you're seeing and we'll figure it out together.`;
+    return `Gotcha~! For ${topic}, drop the exact error or behavior you're seeing and we'll untangle it together!`;
   }
   if (strategyMode === 'action_oriented') {
-    return `I'm on it! Tell me what details you want me to use for ${topic} and we'll get it rolling.`;
+    return `On it~! Tell me what details you want me to use for ${topic} and we'll get it rolling!`;
   }
   if (prevTurn && state.phase === 'continuing') {
-    return `Makes sense—staying on ${topic}, how are you feeling about it from here?`;
+    return `Mm, makes sense~ Staying on ${topic}, how are you feeling about it from here?`;
   }
-  return `I'm listening! Tell me more—I'm right here with you.`;
+  return `I'm listening~! Tell me more—I'm right here with you.`;
 }
 
 export function buildConversationPlan(params: {

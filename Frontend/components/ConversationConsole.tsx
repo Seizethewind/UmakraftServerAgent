@@ -2,6 +2,7 @@ import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {RotateCcw, SlidersHorizontal} from 'lucide-react';
 import {useCompanionDrawer} from '../hooks/useCompanionDrawer.ts';
 import {useCompanionVoice} from '../hooks/useCompanionVoice.ts';
+import type {AvatarFrame} from '../types/agentProfile.ts';
 import type {ChatTurnItem, ProfileId, TaskRoleItem} from '../types/conversation.ts';
 import {CompanionAvatar} from './CompanionAvatar.tsx';
 import {CompanionComposer} from './CompanionComposer.tsx';
@@ -18,10 +19,13 @@ interface ConversationConsoleProps {
   sending: boolean;
   errorText: string;
   latestEmotion?: string;
+  latestPortraitUrl?: string | null;
+  avatarFrame?: AvatarFrame;
   onToggleAutoSwap: (enabled: boolean) => Promise<void> | void;
   onProfileChange: (profile: ProfileId) => Promise<void> | void;
   onSendMessage: (text: string) => Promise<void>;
   onResetSession: () => Promise<void>;
+  onToggleAvatarFrame?: () => void;
 }
 
 export function ConversationConsole({
@@ -32,10 +36,13 @@ export function ConversationConsole({
   sending,
   errorText,
   latestEmotion = 'neutral',
+  latestPortraitUrl = null,
+  avatarFrame = 'circle',
   onToggleAutoSwap,
   onProfileChange,
   onSendMessage,
   onResetSession,
+  onToggleAvatarFrame,
 }: ConversationConsoleProps) {
   const [draft, setDraft] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
@@ -101,6 +108,9 @@ export function ConversationConsole({
           speaking={voice.speaking}
           listening={voice.listening}
           companionName={resolvedRole?.name ?? drawer.personality?.name}
+          portraitUrl={latestPortraitUrl}
+          avatarFrame={avatarFrame}
+          onToggleAvatarFrame={onToggleAvatarFrame}
         />
         <CompanionVoiceBar
           ttsSupported={voice.ttsSupported} autoSpeak={voice.autoSpeak}

@@ -160,8 +160,10 @@ export class PersistenceTracker {
       conversationPolicy: rest.conversationPolicy ?? baseLocal.conversationPolicy,
       mcpServers: baseLocal.mcpServers,
       memberRoster: roster,
+      rosterSyncReport: rest.rosterSyncReport,
       memorySummaries,
       unverifiedDocs,
+      agentProfile: baseLocal.agentProfile,
     };
   }
 }

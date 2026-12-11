@@ -51,16 +51,19 @@ export function getCompanionTheme(profileId: ProfileId): CompanionTheme {
 export function getMouthPath(emotion: string, speaking: boolean, mouthOpen: boolean): string {
   if (speaking && mouthOpen) return 'M 109 157 Q 120 169 131 157 Q 120 152 109 157 Z';
   if (speaking) return 'M 111 158 Q 120 162 129 158';
-  if (emotion === 'excited') return 'M 108 155 Q 120 167 132 155';
-  if (emotion === 'frustrated' || emotion === 'stressed') return 'M 112 161 Q 120 156 128 161';
+  if (emotion === 'excited' || emotion === 'happy') return 'M 108 155 Q 120 167 132 155';
+  if (emotion === 'playful') return 'M 109 157 Q 121 165 132 154';
+  if (emotion === 'surprised') return 'M 115 159 Q 120 167 125 159 Q 120 153 115 159 Z';
+  if (emotion === 'sad' || emotion === 'frustrated' || emotion === 'stressed') return 'M 112 162 Q 120 155 128 162';
   if (emotion === 'tired') return 'M 113 159 L 127 159';
   if (emotion === 'curious') return 'M 113 158 Q 121 163 128 156';
   return 'M 111 157 Q 120 163 129 157';
 }
 
 export function getBrowOffsets(emotion: string): {left: number; right: number; lift: number} {
-  if (emotion === 'curious') return {left: -7, right: 4, lift: -3};
-  if (emotion === 'excited') return {left: -5, right: 5, lift: -4};
+  if (emotion === 'curious' || emotion === 'surprised') return {left: -7, right: 4, lift: -4};
+  if (emotion === 'excited' || emotion === 'happy' || emotion === 'playful') return {left: -5, right: 5, lift: -3};
+  if (emotion === 'sad') return {left: -6, right: 6, lift: 3};
   if (emotion === 'frustrated' || emotion === 'stressed') return {left: 8, right: -8, lift: 2};
   if (emotion === 'tired') return {left: -6, right: 6, lift: 2};
   return {left: 0, right: 0, lift: 0};

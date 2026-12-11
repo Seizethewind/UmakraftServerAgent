@@ -9,6 +9,7 @@ export interface PlatformApiKeyRecord {
   scope: ApiKeyScope;
   injectKnowledge: boolean;
   allowTools: boolean;
+  enforceLilyCharacter: boolean;
   status: ApiKeyStatus;
   requestCount: number;
   promptTokens: number;
@@ -25,6 +26,7 @@ export interface CreateApiKeyInput {
   scope?: ApiKeyScope;
   injectKnowledge?: boolean;
   allowTools?: boolean;
+  enforceLilyCharacter?: boolean;
 }
 
 export interface CreateApiKeyResult {
@@ -39,6 +41,7 @@ export interface VerifiedApiKeyIdentity {
   scope: ApiKeyScope;
   injectKnowledge: boolean;
   allowTools: boolean;
+  enforceLilyCharacter?: boolean;
   isEnvKey?: boolean;
 }
 

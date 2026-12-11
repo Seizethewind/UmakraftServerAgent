@@ -56,13 +56,16 @@ export async function startWebServer(
   app.set('trust proxy', 1);
   app.use(createCorsMiddleware(parseAllowedCorsOrigins()));
   const standardJson = express.json();
+  const imageJson = express.json({limit: '4mb'});
   const uploadJson = express.json({limit: '22mb'});
   app.use((req, res, next) =>
     req.path.startsWith('/v1/')
       ? next()
       : req.path === '/api/lilyai/docs/upload'
         ? uploadJson(req, res, next)
-        : standardJson(req, res, next),
+        : req.path === '/api/lilyai/agent-profile/avatar' || req.path === '/api/lilyai/agent-profile/emotes'
+          ? imageJson(req, res, next)
+          : standardJson(req, res, next),
   );
 
   const lilyAi = createLilyAiSystem();

@@ -16,6 +16,7 @@ export const API_KEYS_DDL_STATEMENTS: ReadonlyArray<string> = [
     scope TEXT NOT NULL,
     inject_knowledge BOOLEAN NOT NULL DEFAULT TRUE,
     allow_tools BOOLEAN NOT NULL DEFAULT TRUE,
+    enforce_lily_character BOOLEAN NOT NULL DEFAULT FALSE,
     status TEXT NOT NULL DEFAULT 'active',
     request_count INTEGER NOT NULL DEFAULT 0,
     prompt_tokens INTEGER NOT NULL DEFAULT 0,
@@ -24,6 +25,7 @@ export const API_KEYS_DDL_STATEMENTS: ReadonlyArray<string> = [
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`,
+  `ALTER TABLE platform_api_keys ADD COLUMN IF NOT EXISTS enforce_lily_character BOOLEAN NOT NULL DEFAULT FALSE`,
   `CREATE INDEX IF NOT EXISTS idx_platform_api_keys_hash ON platform_api_keys (key_hash)`,
 ];
 
@@ -43,6 +45,7 @@ export async function loadApiKeysFromNeon(
     scope: (row.scope === 'read' ? 'read' : 'read_write') as ApiKeyScope,
     injectKnowledge: Boolean(row.injectKnowledge),
     allowTools: Boolean(row.allowTools),
+    enforceLilyCharacter: Boolean(row.enforceLilyCharacter),
     status: (row.status === 'revoked' ? 'revoked' : 'active') as ApiKeyStatus,
     requestCount: Math.max(0, Number(row.requestCount) || 0),
     promptTokens: Math.max(0, Number(row.promptTokens) || 0),
@@ -67,6 +70,7 @@ export async function upsertApiKeyToNeon(
       scope: record.scope,
       injectKnowledge: record.injectKnowledge,
       allowTools: record.allowTools,
+      enforceLilyCharacter: record.enforceLilyCharacter,
       status: record.status,
       requestCount: record.requestCount,
       promptTokens: record.promptTokens,
@@ -82,6 +86,7 @@ export async function upsertApiKeyToNeon(
         scope: record.scope,
         injectKnowledge: record.injectKnowledge,
         allowTools: record.allowTools,
+        enforceLilyCharacter: record.enforceLilyCharacter,
         status: record.status,
         updatedAt: record.updatedAt,
       },

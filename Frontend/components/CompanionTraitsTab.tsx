@@ -53,6 +53,9 @@ export function CompanionTraitsTab({personality, saving, onSave}: CompanionTrait
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      <p className="text-[11px] text-slate-400">
+        Quick shortcut — edits to Lily&apos;s base identity sync directly with Agent Profile.
+      </p>
       <div className="space-y-1.5">
         <label htmlFor="companion-name" className="block text-xs font-medium text-slate-300">
           Companion Name
