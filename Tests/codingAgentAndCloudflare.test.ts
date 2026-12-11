@@ -69,23 +69,40 @@ async function startMockSandboxMcp() {
   return {url: `http://127.0.0.1:${addr.port}/mcp`, calls, close: () => new Promise<void>((r) => srv.close(() => r()))};
 }
 
-test('Cloudflare edge gateway proxies /v1/* alongside /api/* with extended timeouts', async () => {
+test('Cloudflare edge gateway proxies /v1/* alongside /api/* with extended timeouts and SSE headers', async () => {
   assert.equal(buildUpstreamApiUrl('https://backend.onrender.com', 'https://edge.workers.dev/v1/chat/completions'), 'https://backend.onrender.com/v1/chat/completions');
   assert.equal(resolveProxyTimeoutMs('/v1/chat/completions'), 125_000);
   assert.equal(resolveProxyTimeoutMs('/api/lilyai/coding-agent/run'), 125_000);
-  assert.equal(resolveProxyTimeoutMs('/api/health'), 25_000);
+  assert.equal(resolveProxyTimeoutMs('/api/lilyai/process'), 125_000);
+  assert.equal(resolveProxyTimeoutMs('/api/health'), 65_000);
 
   const wranglerToml = fs.readFileSync(path.join(process.cwd(), 'wrangler.toml'), 'utf8');
   assert.match(wranglerToml, /"\/v1\/\*"/);
 
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = (async (url) => {
-    assert.equal(String(url), 'https://backend.onrender.com/v1/models');
-    return new Response(JSON.stringify({object: 'list', data: []}), {status: 200});
+  globalThis.fetch = (async (url, init) => {
+    assert.equal(String(url), 'https://backend.onrender.com/v1/chat/completions');
+    const reqHeaders = new Headers(init?.headers);
+    assert.equal(reqHeaders.get('accept-encoding'), 'identity');
+    return new Response('data: {"ok":true}\n\n', {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        Connection: 'keep-alive',
+        'Transfer-Encoding': 'chunked',
+      },
+    });
   }) as typeof fetch;
   try {
-    const res = await edgeGateway.fetch(new Request('https://edge.workers.dev/v1/models'), {RENDER_BACKEND_URL: 'https://backend.onrender.com'});
+    const res = await edgeGateway.fetch(
+      new Request('https://edge.workers.dev/v1/chat/completions', {method: 'POST', body: '{}'}),
+      {RENDER_BACKEND_URL: 'https://backend.onrender.com'},
+    );
     assert.equal(res.status, 200);
+    assert.equal(res.headers.get('Cache-Control'), 'no-cache, no-store, no-transform');
+    assert.equal(res.headers.get('X-Accel-Buffering'), 'no');
+    assert.equal(res.headers.has('transfer-encoding'), false);
+    assert.equal(res.headers.has('connection'), false);
   } finally {
     globalThis.fetch = originalFetch;
   }

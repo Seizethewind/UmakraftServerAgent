@@ -81,9 +81,16 @@ export class OpenAiSseWriter {
     this.started = true;
     this.res.status(200);
     this.res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-    this.res.setHeader('Cache-Control', 'no-cache, no-transform');
+    this.res.setHeader('Cache-Control', 'no-cache, no-store, no-transform');
     this.res.setHeader('Connection', 'keep-alive');
     this.res.setHeader('X-Accel-Buffering', 'no');
+  }
+
+  writeHeartbeat(): void {
+    this.ensureStarted();
+    if (!this.res.writableEnded) {
+      this.res.write(': keepalive\n\n');
+    }
   }
 
   private writeData(payload: unknown): void {

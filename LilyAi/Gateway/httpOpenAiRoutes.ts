@@ -107,6 +107,10 @@ export function createGatewayExpressRouter(deps: OpenAiGatewayDeps): Router {
     const streamId = `chatcmpl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const sse = wantStream ? new OpenAiSseWriter(res, streamId, Math.floor(Date.now() / 1000)) : undefined;
     const taskId = req.header('x-coding-task-id') || req.header('x-session-id') || undefined;
+    const heartbeat = sse
+      ? setInterval(() => sse.writeHeartbeat(), 12_000)
+      : undefined;
+    heartbeat?.unref?.();
 
     try {
       const json = await executeCodingChatCompletion({deps, key, request: body, sse, taskId});
@@ -125,6 +129,8 @@ export function createGatewayExpressRouter(deps: OpenAiGatewayDeps): Router {
         const type = status === 400 ? 'invalid_request_error' : 'server_error';
         res.status(status).json(buildOpenAiErrorPayload(message, code, type));
       }
+    } finally {
+      if (heartbeat) clearInterval(heartbeat);
     }
   });
 

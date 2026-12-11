@@ -94,7 +94,7 @@ export function createOpenAiCompatibleProvider(
   const baseUrlEnvVar = options.baseUrlEnvVar ?? 'LLM_BASE_URL';
   const apiKeyEnvVar = options.apiKeyEnvVar ?? 'LLM_API_KEY';
   const modelEnvVar = options.modelEnvVar ?? 'LLM_MODEL';
-  const timeoutMs = options.timeoutMs ?? 12_000;
+  const timeoutMs = options.timeoutMs ?? 45_000;
 
   function readConfig() {
     const rawUrl = process.env[baseUrlEnvVar] ?? '';

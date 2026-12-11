@@ -1,6 +1,7 @@
 import {
   buildUpstreamApiUrl,
   filterProxyRequestHeaders,
+  filterProxyResponseHeaders,
   resolveBackendOrigin,
   resolveProxyTimeoutMs,
 } from './proxyHelper.ts';
@@ -47,7 +48,7 @@ export async function proxyApiRequest(
   const timeoutMs = resolveProxyTimeoutMs(pathname);
 
   try {
-    const upstream = await fetch(upstreamUrl, {
+    const fetchInit: RequestInit & {duplex?: 'half'} = {
       method: request.method,
       headers,
       body: hasBody ? request.body : undefined,
@@ -56,10 +57,11 @@ export async function proxyApiRequest(
         typeof AbortSignal.timeout === 'function'
           ? AbortSignal.timeout(timeoutMs)
           : undefined,
-    });
+    };
+    if (hasBody && request.body) fetchInit.duplex = 'half';
 
-    const responseHeaders = new Headers(upstream.headers);
-    responseHeaders.set('Cache-Control', 'no-store');
+    const upstream = await fetch(upstreamUrl, fetchInit);
+    const responseHeaders = filterProxyResponseHeaders(upstream.headers);
 
     return new Response(upstream.body, {
       status: upstream.status,

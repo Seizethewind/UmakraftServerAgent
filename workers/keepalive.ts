@@ -44,7 +44,7 @@ export async function pingRenderBackend(
       redirect: 'manual',
       signal:
         typeof AbortSignal.timeout === 'function'
-          ? AbortSignal.timeout(15_000)
+          ? AbortSignal.timeout(55_000)
           : undefined,
     });
     await response.body?.cancel().catch(() => {});

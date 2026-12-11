@@ -104,7 +104,7 @@ export function mountLilyAiCodingAgentRoutes(http: Router, deps: CodingAgentRout
 
     res.status(200);
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-cache, no-store');
+    res.setHeader('Cache-Control', 'no-cache, no-store, no-transform');
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
 
@@ -112,6 +112,10 @@ export function mountLilyAiCodingAgentRoutes(http: Router, deps: CodingAgentRout
     res.on('close', () => {
       if (!res.writableEnded) controller.abort();
     });
+    const heartbeat = setInterval(() => {
+      if (!res.writableEnded) res.write(': keepalive\n\n');
+    }, 12_000);
+    heartbeat.unref?.();
 
     const writeEvent = (payload: unknown) => {
       if (!res.writableEnded) res.write(`data: ${JSON.stringify(payload)}\n\n`);
@@ -143,6 +147,7 @@ export function mountLilyAiCodingAgentRoutes(http: Router, deps: CodingAgentRout
     } catch (err) {
       writeEvent({type: 'error', timestamp: new Date().toISOString(), ok: false, message: err instanceof Error ? err.message : 'Coding agent run failed.'});
     } finally {
+      clearInterval(heartbeat);
       if (!res.writableEnded) {
         res.write('data: [DONE]\n\n');
         res.end();
