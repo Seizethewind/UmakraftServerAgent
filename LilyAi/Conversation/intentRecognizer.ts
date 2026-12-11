@@ -98,7 +98,7 @@ function pickStyle(
     return emotion === 'frustrated' ? 'companion' : 'technical';
   }
   if (profileId === 'operator' && intent === 'task_request') return 'professional';
-  if (profileId === 'researcher' && intent !== 'casual') return 'technical';
+  if ((profileId === 'researcher' || profileId === 'coder') && intent !== 'casual') return 'technical';
   if (profileId !== 'lily' && intent === 'task_request') return 'professional';
   return 'casual';
 }

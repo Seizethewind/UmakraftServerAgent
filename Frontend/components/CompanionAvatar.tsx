@@ -2,9 +2,9 @@ import {useEffect, useState} from 'react';
 import {motion, useReducedMotion} from 'motion/react';
 import type {ProfileId} from '../types/conversation.ts';
 import {
-  COMPANION_THEMES,
   formatCompanionStateLabel,
   getBrowOffsets,
+  getCompanionTheme,
   getMouthPath,
 } from './companionPortraitGeometry.ts';
 
@@ -51,13 +51,19 @@ export function CompanionAvatar({
     return () => window.clearInterval(interval);
   }, [speaking, reducedMotion]);
 
-  const theme = COMPANION_THEMES[profileId];
+  const theme = getCompanionTheme(profileId);
   const brow = getBrowOffsets(emotion);
   const mouthPath = getMouthPath(emotion, speaking, mouthOpen);
   const blushOpacity = emotion === 'excited' || emotion === 'curious' ? 0.55 : 0.25;
   const displayName =
     companionName?.trim() ||
-    (profileId === 'researcher' ? 'Researcher' : profileId === 'operator' ? 'Operator' : 'Lily');
+    (profileId === 'coder'
+      ? 'Coder'
+      : profileId === 'researcher'
+        ? 'Researcher'
+        : profileId === 'operator'
+          ? 'Operator'
+          : 'Lily');
   const statusLabel = formatCompanionStateLabel(thinking, speaking, listening, emotion);
 
   return (

@@ -8,7 +8,7 @@ import type {KnowledgeEntry, KnowledgeStore} from '../Knowledge/index.ts';
 import type {LearningStore} from '../Learning/index.ts';
 import {defaultCategoriesForChannel, type MemoryFact, type MemoryStore, type RollingSummaryStore} from '../Memory/index.ts';
 import type {ModelRouter} from '../ModelRouter/index.ts';
-import type {PersonalityManager} from '../Personality/index.ts';
+import {resolveTaskRoleForTurn, type PersonalityManager} from '../Personality/index.ts';
 import {canRoleReadProjectMemory} from '../projectToolWiring.ts';
 import {buildSystemPromptSnapshot} from '../Prompts/index.ts';
 import {composeResponse} from '../Response/index.ts';
@@ -49,6 +49,9 @@ export interface AgentCoreDeps {
 export interface AgentTrace {
   role: RoleId;
   profileId: string;
+  profileName?: string;
+  autoSwapped?: boolean;
+  swapReason?: string;
   topic: TopicId;
   confidence: number;
   behaviorAction: BehaviorAction;
@@ -82,7 +85,14 @@ export function createAgentCore(deps: AgentCoreDeps): AgentCore {
     }
     const role = roles.resolveRole(message);
     const topicMatch = topics.classify(message);
-    const activeProfile = personality.getProfile();
+    const resolvedRole = resolveTaskRoleForTurn({
+      messageText: message.text,
+      topic: topicMatch,
+      profiles: personality.listProfiles(),
+      defaultProfileId: personality.getActiveProfileId(),
+      autoSwapEnabled: personality.isAutoSwapEnabled(),
+    });
+    const activeProfile = resolvedRole.profile;
     const allowProjectRead = canRoleReadProjectMemory(role);
     const projectId = typeof message.metadata?.projectId === 'string' ? message.metadata.projectId : undefined;
     const recalled = deps.hybridRecall
@@ -104,6 +114,8 @@ export function createAgentCore(deps: AgentCoreDeps): AgentCore {
       speakerRoster: deps.roster?.getMember(message.senderId),
       rosterStats: deps.roster?.getStats(),
       conversationSummary: deps.summaries?.getSummary(message.conversationId, message.senderId)?.summaryText,
+      autoSwapped: resolvedRole.autoSwapped,
+      taskRoleReason: resolvedRole.reason,
     });
 
     let behaviorAction: BehaviorAction = 'proceed';
@@ -158,7 +170,9 @@ export function createAgentCore(deps: AgentCoreDeps): AgentCore {
     return {
       response,
       trace: {
-        role: role.id, profileId: activeProfile.id, topic: topicMatch.topic, confidence: topicMatch.confidence,
+        role: role.id, profileId: activeProfile.id, profileName: activeProfile.name,
+        autoSwapped: resolvedRole.autoSwapped, swapReason: resolvedRole.reason,
+        topic: topicMatch.topic, confidence: topicMatch.confidence,
         behaviorAction, modelProvider, routeMatched, promptSnapshot: buildSystemPromptSnapshot(ctx),
         memoryRecorded: true, conversation: conversationTrace,
       },

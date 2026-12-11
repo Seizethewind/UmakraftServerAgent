@@ -9,7 +9,7 @@ export interface CompanionTheme {
   glow: string;
 }
 
-export const COMPANION_THEMES: Record<ProfileId, CompanionTheme> = {
+export const COMPANION_THEMES: Record<string, CompanionTheme> = {
   lily: {
     hair: '#4f46e5',
     hairShade: '#312e81',
@@ -17,6 +17,14 @@ export const COMPANION_THEMES: Record<ProfileId, CompanionTheme> = {
     accent: '#f472b6',
     outfit: '#1e293b',
     glow: 'rgba(56, 189, 248, 0.16)',
+  },
+  coder: {
+    hair: '#1e3a8a',
+    hairShade: '#0f172a',
+    eye: '#22d3ee',
+    accent: '#34d399',
+    outfit: '#0f172a',
+    glow: 'rgba(34, 211, 238, 0.18)',
   },
   researcher: {
     hair: '#0f766e',
@@ -35,6 +43,10 @@ export const COMPANION_THEMES: Record<ProfileId, CompanionTheme> = {
     glow: 'rgba(34, 211, 238, 0.16)',
   },
 };
+
+export function getCompanionTheme(profileId: ProfileId): CompanionTheme {
+  return COMPANION_THEMES[profileId] ?? COMPANION_THEMES.lily;
+}
 
 export function getMouthPath(emotion: string, speaking: boolean, mouthOpen: boolean): string {
   if (speaking && mouthOpen) return 'M 109 157 Q 120 169 131 157 Q 120 152 109 157 Z';

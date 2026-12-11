@@ -61,18 +61,29 @@ export async function handleBuiltInAgentCommand(
   if (lower.startsWith('/profile ') || lower.startsWith('profile ')) {
     const denied = requireMutation(ctx, 'switch personality profile');
     if (denied) return denied;
-    const id = trimmed.replace(/^\/?profile\s+/i, '').trim();
+    const id = trimmed.replace(/^\/?profile\s+/i, '').trim().toLowerCase();
+    if (id === 'auto') {
+      deps.personality.setAutoSwapEnabled(true);
+      const base = deps.personality.switchProfile('lily');
+      return composeResponse(ctx, {
+        ok: true,
+        body: 'Task-based auto-role swapping enabled (Companion default).',
+        payload: {autoSwapEnabled: true, profile: base},
+      });
+    }
     const switched = deps.personality.switchProfile(id);
     if (!switched) {
+      const available = deps.personality.listProfiles().map((p) => p.id).join(', ');
       return composeResponse(ctx, {
         ok: false,
-        body: `Unknown profile "${id}". Available: lily, researcher, operator.`,
+        body: `Unknown profile "${id}". Available: auto, ${available}.`,
         error: 'UNKNOWN_PROFILE',
       });
     }
+    deps.personality.setAutoSwapEnabled(false);
     return composeResponse(ctx, {
       ok: true,
-      body: `Switched profile to "${switched.id}" (${switched.name} — ${switched.roleTitle}).`,
+      body: `Pinned profile "${switched.id}" (${switched.name} — ${switched.roleTitle}). Use "/profile auto" to resume auto-swap.`,
       payload: switched,
     });
   }

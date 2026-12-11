@@ -1,3 +1,3 @@
 # LilyAi / Personality
 
-Maintains LilyAi's active identity, tone (`concise`, `warm`, `technical`, `playful`), greeting, and behavioral traits used by **Prompts** and **Response** when shaping replies.
+Maintains LilyAi's specialist and custom task roles (`lily`, `coder`, `researcher`, `operator`, plus user-defined roles), auto-swap state, per-turn `resolveTaskRoleForTurn()` routing, and `toolGroups` focus filtering used by **AgentCore**, **Prompts**, and **WebChat**.

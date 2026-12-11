@@ -48,7 +48,7 @@ const MISSING_INPUT_PROMPTS: Array<[RegExp, string]> = [
   [/^\/(?:uma|tool)$/i, 'Which tool should I run? Example: /uma uma_version (or /tools to list all).'],
   [/^remember(?:\s+\S+)?$/i, 'To save a fact, use: "remember <key> = <value>".'],
   [/^task add$/i, 'What task title should I add? Example: "task add Review daily quotas".'],
-  [/^\/?profile$/i, 'Which profile should I activate? Available: lily, researcher, operator.'],
+  [/^\/?profile$/i, 'Which profile should I activate? Available: auto, lily, coder, researcher, operator.'],
 ];
 
 function makeScopeKey(msg: {

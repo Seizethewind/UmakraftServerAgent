@@ -2,6 +2,7 @@ import type {McpStorageCallbacks} from '../../Mcp/types.ts';
 import {
   deleteDialogueStateFromNeon,
   deleteMcpServerFromNeon,
+  deletePersonalityProfileFromNeon,
   deleteTaskFromNeon,
   upsertDialogueStateToNeon,
   upsertMcpServerToNeon,
@@ -59,6 +60,9 @@ export function buildStorePersistenceHooks(tracker: PersistenceTracker) {
       onSwitchProfile: (id: string) => tracker.runAsync(() => upsertSystemSettingToNeon(db(), 'active_profile_id', id)),
       onUpdateProfile: (p: Parameters<typeof upsertPersonalityProfileToNeon>[1]) =>
         tracker.runAsync(() => upsertPersonalityProfileToNeon(db(), p)),
+      onDeleteProfile: (id: string) => tracker.runAsync(() => deletePersonalityProfileFromNeon(db(), id)),
+      onAutoSwapChange: (enabled: boolean) => tracker.runAsync(() => upsertSystemSettingToNeon(db(), 'role_auto_swap_enabled', enabled)),
+      onTaskRoleMetaChange: (meta: unknown) => tracker.runAsync(() => upsertSystemSettingToNeon(db(), 'task_role_meta', meta)),
     },
     dialogue: {
       onUpsert: (s: Parameters<typeof upsertDialogueStateToNeon>[1]) => tracker.runAsync(() => upsertDialogueStateToNeon(db(), s)),
@@ -139,20 +143,19 @@ export async function hydrateLilyFromNeon(
     });
   }
   if (rest.tasks.length > 0) stores.tasks.hydrate(rest.tasks);
-  if (rest.profiles.length > 0 || rest.activeProfileId) {
+  if (rest.profiles.length > 0 || rest.activeProfileId || rest.autoSwapEnabled !== undefined) {
     stores.personality.hydrate({
       activeProfileId: rest.activeProfileId,
       profiles: rest.profiles,
+      autoSwapEnabled: rest.autoSwapEnabled,
+      taskRoleMeta: rest.taskRoleMeta,
     });
   } else {
     for (const p of stores.personality.listProfiles()) {
       await upsertPersonalityProfileToNeon(bundle.db, p);
     }
-    await upsertSystemSettingToNeon(
-      bundle.db,
-      'active_profile_id',
-      stores.personality.getActiveProfileId(),
-    );
+    await upsertSystemSettingToNeon(bundle.db, 'active_profile_id', stores.personality.getActiveProfileId());
+    await upsertSystemSettingToNeon(bundle.db, 'task_role_meta', stores.personality.exportTaskRoleMeta());
   }
   stores.conversation.hydrate({
     states: rest.dialogueStates.length > 0 ? rest.dialogueStates : undefined,

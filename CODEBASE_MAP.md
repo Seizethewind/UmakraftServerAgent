@@ -48,10 +48,10 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `Frontend/Webserverstart.ts`: Exports `startWebServer()` running Express on port 3000 (`trust proxy`, CORS allowlist, `/v1/*` OpenAI gateway mount, `/api/*` JSON error & 404 guards), hydrating Neon persistence, starting Telegram webhook/polling and Discord Gateway, and serving `/api/*` alongside Vite/static serving.
 - `Frontend/deploymentRuntime.ts`: Production CORS middleware, Telegram webhook vs polling mode resolution, and graceful `SIGINT`/`SIGTERM` HTTP/channel shutdown.
 - `Frontend/main.tsx`: React root mount entry importing `App.tsx` and `styles.css`.
-- `Frontend/App.tsx`: Dark slate **Umakraft Server** workspace shell routing Boot Splash, Launcher Home, Live Monitor, Member Roster, Docs, API Keys, Coding Agent, WebChat, Configured Systems (`Config`), and `Settings`.
+- `Frontend/App.tsx`: Dark slate **Umakraft Server** workspace shell routing Boot Splash, Launcher Home, Live Monitor, Member Roster, Docs, API Keys, Coding Agent, Memory & Blueprint, Task Roles, WebChat, Configured Systems (`Config`), and `Settings`.
 - `Frontend/components/AppIcons.tsx`: Custom SVG glyphs for `WebChat` (cloud with message inside), `Config` (crossed wrenches), `Discord`, `Telegram`, and `UmakraftEmblemIcon`.
 - `Frontend/components/BootSplash.tsx`: Brief dark slate startup splash displaying `Umakraft Server` while initial system probes run.
-- `Frontend/components/TopGearBar.tsx`: Top-left Gear menu bar listing `Home`, `Live Monitor`, `Member Roster`, `Docs`, `API Keys`, `Coding Agent`, `WebChat`, `Config`, and `Settings` (icon + function name) plus live probe refresh.
+- `Frontend/components/TopGearBar.tsx`: Top-left Gear menu bar listing `Home`, `Live Monitor`, `Member Roster`, `Docs`, `API Keys`, `Coding Agent`, `Memory & Blueprint`, `Task Roles`, `WebChat`, `Config`, and `Settings` (icon + function name) plus live probe refresh.
 - `Frontend/components/LauncherHome.tsx`: Huge `Umakraft Server` display title with `WebChat`, `Config`, and `Settings` squircle app-icon tiles plus bottom `LilyAi` trigger opening `LiveMonitorView`.
 - `Frontend/components/LiveMonitorView.tsx`: Dedicated dark-slate Live Monitor page displaying real-time working/ready status, token speed, `Lifetime`/`Today`/`Week`/`Month`/`Year` cards, and usage chart.
 - `Frontend/components/MonitorSummaryCard.tsx`: Reusable time-window token summary card (`Read by model`, `Written by model`, call count) rendered in `LiveMonitorView`.
@@ -91,7 +91,11 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `Frontend/components/CompanionDrawer.tsx`: Tabbed `Memory & Traits` drawer managing rolling summaries, `CompanionFactsTab`, and `CompanionTraitsTab`.
 - `Frontend/components/CompanionFactsTab.tsx`: Memory facts search, inline creation/editing, and deletion panel inside `CompanionDrawer`.
 - `Frontend/components/CompanionTraitsTab.tsx`: Live personality name, tone, trait tags, and behavior rules editor form.
-- `Frontend/components/TurnMessageItem.tsx`: Clean directional user and assistant WebChat message bubbles with optional speak-aloud action.
+- `Frontend/components/WebChatRoleBar.tsx`: WebChat header role bar providing the `Auto` task-swap toggle, specialist/custom role buttons, and live role status indicator.
+- `Frontend/components/RolesView.tsx`: Dedicated Task Roles configuration view listing built-in (`LilyAi`, `Coder`, `Researcher`, `Operator`) and custom task roles with global auto-swap controls.
+- `Frontend/components/TaskRoleEditor.tsx`: Create/edit form for task role metadata, tone, trigger keywords, prioritized tool groups, and behavior rules.
+- `Frontend/components/TaskRoleSimulator.tsx`: Interactive prompt routing simulator previewing resolved role, matched signals, and prioritized tool groups.
+- `Frontend/components/TurnMessageItem.tsx`: Clean directional user and assistant WebChat message bubbles with unboxed role/auto-swap metadata and optional speak-aloud action.
 - `Frontend/components/DialogueInspector.tsx`: Live Dialogue State, six-point turn evaluation, and active model provider panel.
 - `Frontend/components/HybridSearchPanel.tsx`: Live router embedding model probe (`Test Embedding`) and interactive semantic (`pgvector`) + full-text (`tsvector`) recall search tester across Knowledge, Memory Facts, and Project Memory.
 - `Frontend/components/MemoryBlueprintView.tsx`: Dedicated Memory & Blueprint workspace with workspace selector, category filter tabs (`All`, `Telegram`, `Discord`, `Coding Agent`, `Project`), and tab switch to the Project Blueprint editor.
@@ -113,7 +117,8 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `Frontend/hooks/useCompanionDrawer.ts`: Client hook managing companion rolling summary, facts CRUD, and live personality trait updates.
 - `Frontend/hooks/buildSystemTiles.ts`: Pure mapper converting backend probe and persistence snapshots into Configured System tiles.
 - `Frontend/hooks/buildSettingsTiles.ts`: Pure mapper converting persistence, embedding probe, and health snapshots into Settings tiles.
-- `Frontend/hooks/useConversationSession.ts`: Client state hook hydrating recent 50 WebChat turns, deriving latest emotion, and managing roles and resets.
+- `Frontend/hooks/useConversationSession.ts`: Client state hook hydrating recent 50 WebChat turns, deriving latest emotion, and managing auto-swap and role pinning.
+- `Frontend/hooks/useTaskRoles.ts`: Client state hook managing `/api/lilyai/roles/task*` CRUD, auto-swap toggle, and prompt routing simulation.
 - `Frontend/hooks/usePersistenceConsole.ts`: Client state hook polling `/api/lilyai/persistence/*` status, live embedding probe, hybrid search, and snapshot downloads.
 - `Frontend/types/system.ts`: Shared TypeScript contracts for app views, environment probes, health snapshots, and configured system tiles.
 - `Frontend/types/memory.ts`: Shared frontend TypeScript contracts for categorized Memory, Project Blueprints, proposals, and workspace options.
@@ -217,8 +222,10 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `LilyAi/ModelRouter/toolTypes.ts`: Contracts for LLM tool schemas, tool calls, and tool-loop messages.
 - `LilyAi/ModelRouter/modelRouter.ts`: `createModelRouter()` pluggable provider slot defaulting to `deterministic`.
 - `LilyAi/ModelRouter/openAiProvider.ts`: `createOpenAiCompatibleProvider()` server-side OpenAI-compatible HTTP provider with multi-turn and function-calling tool support.
-- `LilyAi/Personality/profiles.ts`: Built-in `lily`, `researcher`, and `operator` persona definitions and behavior rules.
-- `LilyAi/Personality/personalityStore.ts`: `createPersonalityManager()` switching and persisting personality profiles.
+- `LilyAi/Personality/profiles.ts`: Built-in `lily`, `coder`, `researcher`, and `operator` specialist definitions, `toolGroups`, and `triggerKeywords`.
+- `LilyAi/Personality/personalityTypes.ts`: Shared `PersonalityManager` interfaces, `TaskRoleMetaEntry`, and normalization helpers.
+- `LilyAi/Personality/personalityStore.ts`: `createPersonalityManager()` persisting active profile, `autoSwapEnabled`, and custom task roles.
+- `LilyAi/Personality/taskRoleResolver.ts`: `resolveTaskRoleForTurn()` per-message role router, casual chat auto-revert, and `filterAndOrderToolsByGroups()` tool focus sorter.
 - `LilyAi/Prompts/promptTemplates.ts`: Deterministic greeting, help, fallback, and system snapshot templates.
 - `LilyAi/Response/responseComposer.ts`: `composeResponse()` shaping replies by active profile, learned preferences, and channel limits.
 - `LilyAi/Role/roleStore.ts`: `createRoleManager()` resolving sender roles and gating capability access.
@@ -242,6 +249,7 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `LilyAi/httpPersistenceRoutes.ts`: Express routes for `/monitor/live`, `/persistence/status`, `/persistence/probe-embedding`, `/persistence/search`, `/persistence/turns`, `/persistence/evaluations`, and `/persistence/snapshot`.
 - `LilyAi/httpRosterRoutes.ts`: Express routes for `/roster`, `/roster/:discordUserId`, and `/roster/sync`.
 - `LilyAi/httpDocsRoutes.ts`: Express routes for `/docs/upload`, `/docs/unverified` (`?view=queue` summary & `:id` detail), `/rewrite`, and atomic `/verify` (`409` rewriting guards).
+- `LilyAi/httpRoleRoutes.ts`: Express routes under `/api/lilyai/roles/task*` for listing roles, toggling auto-swap, custom role CRUD, and routing simulation.
 - `LilyAi/httpRouter.ts`: `createLilyAiExpressRouter()` exposing `/api/lilyai/*` endpoints.
 - `LilyAi/mcpToolRoutes.ts`: Registers `/search`, `/research`, `/ask`, `/uma`, `/tool`, `/mcp-sync` routes and read/write MCP tool role gating.
 - `LilyAi/projectToolWiring.ts`: Registers role-gated read tools (`project_blueprint_read`, `project_memory_recall`, `coding_history_read`, `memory_search_unified`) for owners, operators, and `/v1` read keys.
@@ -291,6 +299,7 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `Tests/gatewayResilience.test.ts`: Unit and HTTP integration tests for v2 router-only failover, mid-stream SSE checkpoint continuation, stall watchdog, context budget pruning, task repo maps, JSON repair, duplicate loop guards, and test/patch self-healing.
 - `Tests/codingAgentAndCloudflare.test.ts`: Unit and HTTP integration tests for Cloudflare `/v1/*` proxy routing, UI MCP connection secret masking, multi-server tool mirroring, auto-checkpoint + `agent/*` branch isolation, and Coding Agent self-healing/rollback.
 - `Tests/unifiedProjectMemory.test.ts`: Unit and HTTP integration tests for categorized memory (`telegram`, `discord`, `coding_agent`, `project`), Project Blueprints, confirmation proposals, role-gated read tools, and Coding Agent memory sync.
+- `Tests/taskRoleSwapping.test.ts`: Unit and HTTP integration tests for per-turn specialist/custom role swapping, casual chat auto-revert, security boundary preservation, and `/api/lilyai/roles/task*` endpoints.
 
 ### `Telegram/` (Telegram Adapter, Full Bot API & Mobile Control)
 - `Telegram/types.ts`: Telegram configuration, update/outbound payload, and adapter contracts.

@@ -126,13 +126,12 @@ export type {
 } from './ModelRouter/index.ts';
 export {createLilyAiSystem} from './orchestrator.ts';
 export type {LilyAiSystem, OrchestratorConfig} from './orchestrator.ts';
-export {createPersonalityManager, DEFAULT_PROFILES} from './Personality/index.ts';
+export {
+  ALL_TOOL_FOCUS_GROUPS, createPersonalityManager, DEFAULT_PROFILES, resolveTaskRoleForTurn,
+} from './Personality/index.ts';
 export type {
-  BuiltInProfileId,
-  PersonalityManager,
-  PersonalityProfile,
-  PersonalityStoreOptions,
-  PersonalityTone,
+  BuiltInProfileId, PersonalityManager, PersonalityProfile, PersonalityStoreOptions,
+  PersonalityTone, TaskRoleMetaEntry, TaskRoleResolution, ToolFocusGroup,
 } from './Personality/index.ts';
 export {createRoleManager} from './Role/index.ts';
 export type {

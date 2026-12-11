@@ -11,7 +11,7 @@ export function buildHelpPrompt(ctx: TurnContext): string {
     '- /search <query>, /research <topic> — search and research the web',
     '- /ask <question>, /uma <tool> [args], /mcp-sync — use and sync MCP tools',
     '- /link <trainerId> [ign], memberlist, /roster [query], /roster-sync — member roster',
-    '- /profile <lily|researcher|operator>, /profiles — switch personality profile',
+    '- /profile <auto|lily|coder|researcher|operator>, /profiles — task role mode or list',
     '- /note add <title> | <content>, /note search <query> — manage Knowledge notes',
     '- /prefer <key> = <value>, /feedback good|bad [note] — Learning updates',
     '- /confirm, /cancel — approve or discard staged write actions',

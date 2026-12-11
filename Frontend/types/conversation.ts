@@ -1,5 +1,37 @@
 export type ChannelMode = 'http' | 'discord' | 'telegram';
-export type ProfileId = 'lily' | 'researcher' | 'operator';
+export type ProfileId = 'lily' | 'coder' | 'researcher' | 'operator' | string;
+export type PersonalityTone = 'concise' | 'warm' | 'technical' | 'playful';
+
+export type ToolFocusGroup =
+  | 'coding_mcp'
+  | 'project_read'
+  | 'web'
+  | 'knowledge'
+  | 'ops'
+  | 'memory'
+  | 'tasks'
+  | 'roster';
+
+export interface TaskRoleItem {
+  id: string;
+  name: string;
+  roleTitle: string;
+  tone: PersonalityTone;
+  greeting: string;
+  signOff: string;
+  traits: string[];
+  behaviorRules: string[];
+  isBuiltIn?: boolean;
+  enabled?: boolean;
+  toolGroups?: ToolFocusGroup[];
+  triggerKeywords?: string[];
+}
+
+export interface TaskRoleStateResponse {
+  autoSwapEnabled: boolean;
+  activeProfileId: string;
+  profiles: TaskRoleItem[];
+}
 
 export interface ConversationEvalSnapshot {
   answeredMeaning: boolean;
@@ -34,6 +66,9 @@ export interface AgentProcessPayload {
   trace: {
     role: string;
     profileId: string;
+    profileName?: string;
+    autoSwapped?: boolean;
+    swapReason?: string;
     topic: string;
     confidence: number;
     modelProvider: string;
@@ -48,6 +83,9 @@ export interface ChatTurnItem {
   replyText: string;
   channel: ChannelMode;
   profileId: string;
+  profileName?: string;
+  autoSwapped?: boolean;
+  swapReason?: string;
   modelProvider: string;
   timestamp: string;
   conversation?: ConversationTraceSnapshot;

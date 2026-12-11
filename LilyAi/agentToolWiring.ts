@@ -11,6 +11,7 @@ import {
   type RollingSummaryStore,
 } from './Memory/index.ts';
 import type {LlmToolDefinition} from './ModelRouter/toolTypes.ts';
+import {filterAndOrderToolsByGroups, type ToolFocusGroup} from './Personality/index.ts';
 import {
   canRoleReadProjectMemory,
   OPERATOR_ONLY_READ_TOOLS,
@@ -159,6 +160,7 @@ export async function prepareAuthorizedLlmTools(
   tools: ToolRegistry,
   role: RoleProfile,
   mcpSync?: McpSecretSyncer,
+  focusToolGroups?: ToolFocusGroup[],
 ): Promise<PreparedLlmTools> {
   if (mcpSync) {
     await Promise.race([
@@ -173,11 +175,16 @@ export async function prepareAuthorizedLlmTools(
   const allowProjectRead = canRoleReadProjectMemory(role);
   if (role.id === 'guest') return {declarations, registryNameByLlmName};
 
-  for (const tool of tools.list()) {
-    if (tool.name === 'tool.dispatch') continue;
-    if (OPERATOR_ONLY_READ_TOOLS.has(tool.name) && !allowProjectRead) continue;
+  const authorized = tools.list().filter((tool) => {
+    if (tool.name === 'tool.dispatch') return false;
+    if (OPERATOR_ONLY_READ_TOOLS.has(tool.name) && !allowProjectRead) return false;
     const isSelfService = tool.name === 'roster_link_self';
-    if (tool.accessLevel === 'write' && !allowWrite && !isSelfService) continue;
+    if (tool.accessLevel === 'write' && !allowWrite && !isSelfService) return false;
+    return true;
+  });
+
+  const prioritized = filterAndOrderToolsByGroups(authorized, focusToolGroups);
+  for (const tool of prioritized) {
     const llmName = toSafeLlmName(tool.name, used);
     registryNameByLlmName.set(llmName, tool.name);
     declarations.push({

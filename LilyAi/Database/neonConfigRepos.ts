@@ -115,6 +115,13 @@ export async function upsertPersonalityProfileToNeon(
     });
 }
 
+export async function deletePersonalityProfileFromNeon(
+  db: LilyNeonDb,
+  profileId: string,
+): Promise<void> {
+  await db.delete(personalityProfiles).where(eq(personalityProfiles.id, profileId));
+}
+
 export async function upsertSystemSettingToNeon(
   db: LilyNeonDb,
   key: string,

@@ -48,10 +48,14 @@ export function mountLilyAiAssistantRoutes(
     }
     const switched = personality.switchProfile(profileId);
     if (!switched) {
-      res.status(404).json({ok: false, error: `Unknown profile "${profileId}". Available: lily, researcher, operator.`});
+      const available = personality.listProfiles().map((p) => p.id).join(', ');
+      res.status(404).json({ok: false, error: `Unknown profile "${profileId}". Available: ${available}.`});
       return;
     }
-    res.json({ok: true, data: switched});
+    if (typeof body.pin === 'boolean') {
+      personality.setAutoSwapEnabled(!body.pin);
+    }
+    res.json({ok: true, data: switched, autoSwapEnabled: personality.isAutoSwapEnabled()});
   });
 
   http.get('/knowledge', (req, res) => {

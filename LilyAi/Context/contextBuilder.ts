@@ -21,6 +21,8 @@ export interface TurnContext {
   speakerRoster?: RosterMemberEntry;
   rosterStats?: RosterStats;
   conversationSummary?: string;
+  autoSwapped?: boolean;
+  taskRoleReason?: string;
   builtAt: string;
 }
 
@@ -38,6 +40,8 @@ export interface ContextInputs {
   speakerRoster?: RosterMemberEntry;
   rosterStats?: RosterStats;
   conversationSummary?: string;
+  autoSwapped?: boolean;
+  taskRoleReason?: string;
 }
 
 export function buildTurnContext(inputs: ContextInputs): TurnContext {
@@ -55,6 +59,8 @@ export function buildTurnContext(inputs: ContextInputs): TurnContext {
     speakerRoster: inputs.speakerRoster,
     rosterStats: inputs.rosterStats,
     conversationSummary: inputs.conversationSummary,
+    autoSwapped: inputs.autoSwapped,
+    taskRoleReason: inputs.taskRoleReason,
     builtAt: new Date().toISOString(),
   };
 }

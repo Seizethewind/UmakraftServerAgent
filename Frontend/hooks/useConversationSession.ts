@@ -4,57 +4,62 @@ import type {
   ChatTurnItem,
   ModelProviderItem,
   ProfileId,
+  TaskRoleItem,
+  TaskRoleStateResponse,
 } from '../types/conversation.ts';
 
 const WEBCHAT_CHANNEL = 'http' as const;
 const WEBCHAT_CONVERSATION_ID = `workspace-${WEBCHAT_CHANNEL}`;
 
 interface PersistedTurnRow {
-  channel: string;
-  conversationId: string;
-  senderId: string;
   userText: string;
   replyText: string;
-  topic: string;
   timestamp: string;
 }
 
 export function useConversationSession() {
   const [profileId, setProfileId] = useState<ProfileId>('lily');
+  const [autoSwapEnabled, setAutoSwapEnabled] = useState(true);
+  const [taskRoles, setTaskRoles] = useState<TaskRoleItem[]>([]);
   const [turns, setTurns] = useState<ChatTurnItem[]>([]);
   const [sending, setSending] = useState(false);
   const [chatError, setChatError] = useState('');
   const [activeProviderId, setActiveProviderId] = useState('deterministic');
   const [providers, setProviders] = useState<ModelProviderItem[]>([]);
-  const [feedbackStats, setFeedbackStats] = useState({
-    positiveCount: 0,
-    negativeCount: 0,
-    totalEvaluations: 0,
-  });
+  const [feedbackStats, setFeedbackStats] = useState({positiveCount: 0, negativeCount: 0, totalEvaluations: 0});
 
   async function refreshAssistantMeta() {
     try {
-      const [statusRes, modelsRes] = await Promise.all([
+      const [statusRes, modelsRes, rolesRes] = await Promise.all([
         fetch('/api/lilyai/status'),
         fetch('/api/lilyai/models'),
+        fetch('/api/lilyai/roles/task'),
       ]);
       if (statusRes.ok) {
         const sJson = (await statusRes.json()) as {
           data?: {
             activeProfileId?: ProfileId;
+            autoSwapEnabled?: boolean;
             modelProvider?: string;
             learning?: {positiveCount: number; negativeCount: number; totalEvaluations: number};
           };
         };
         if (sJson.data?.activeProfileId) setProfileId(sJson.data.activeProfileId);
+        if (typeof sJson.data?.autoSwapEnabled === 'boolean') setAutoSwapEnabled(sJson.data.autoSwapEnabled);
         if (sJson.data?.modelProvider) setActiveProviderId(sJson.data.modelProvider);
         if (sJson.data?.learning) setFeedbackStats(sJson.data.learning);
       }
       if (modelsRes.ok) {
-        const mJson = (await modelsRes.json()) as {
-          data?: {activeProviderId: string; providers: ModelProviderItem[]};
-        };
+        const mJson = (await modelsRes.json()) as {data?: {providers: ModelProviderItem[]}};
         if (mJson.data?.providers) setProviders(mJson.data.providers);
+      }
+      if (rolesRes.ok) {
+        const rJson = (await rolesRes.json()) as {data?: TaskRoleStateResponse};
+        if (rJson.data) {
+          setAutoSwapEnabled(rJson.data.autoSwapEnabled);
+          setProfileId(rJson.data.activeProfileId);
+          setTaskRoles(rJson.data.profiles);
+        }
       }
     } catch {
       // Keep UI resilient while server boots
@@ -63,14 +68,10 @@ export function useConversationSession() {
 
   async function hydrateRecentTurns() {
     try {
-      const res = await fetch(
-        `/api/lilyai/persistence/turns?conversationId=${encodeURIComponent(WEBCHAT_CONVERSATION_ID)}&limit=50`,
-      );
+      const url = `/api/lilyai/persistence/turns?conversationId=${encodeURIComponent(WEBCHAT_CONVERSATION_ID)}&limit=50`;
+      const res = await fetch(url);
       if (!res.ok) return;
-      const json = (await res.json()) as {
-        ok: boolean;
-        data?: {turns?: PersistedTurnRow[]};
-      };
+      const json = (await res.json()) as {data?: {turns?: PersistedTurnRow[]}};
       const rows = json.data?.turns;
       if (!Array.isArray(rows) || rows.length === 0) return;
 
@@ -89,7 +90,7 @@ export function useConversationSession() {
             })),
       );
     } catch {
-      // Keep empty state cleanly if persistence endpoint is unavailable
+      // Ignore unavailable persistence endpoint
     }
   }
 
@@ -98,16 +99,34 @@ export function useConversationSession() {
     void hydrateRecentTurns();
   }, []);
 
+  async function toggleAutoSwap(enabled: boolean) {
+    setChatError('');
+    try {
+      const res = await fetch('/api/lilyai/roles/task/auto', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({enabled}),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = (await res.json()) as {data?: {autoSwapEnabled: boolean; activeProfileId: string}};
+      setAutoSwapEnabled(json.data?.autoSwapEnabled ?? enabled);
+      if (json.data?.activeProfileId) setProfileId(json.data.activeProfileId);
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : 'Unable to update auto-swap.');
+    }
+  }
+
   async function changeProfile(nextProfile: ProfileId) {
     setChatError('');
     try {
       const res = await fetch('/api/lilyai/personality/profile', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({profileId: nextProfile}),
+        body: JSON.stringify({profileId: nextProfile, pin: true}),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setProfileId(nextProfile);
+      setAutoSwapEnabled(false);
     } catch (err) {
       setChatError(err instanceof Error ? err.message : 'Unable to switch role.');
     }
@@ -138,6 +157,9 @@ export function useConversationSession() {
           replyText: result.response.replyText,
           channel: WEBCHAT_CHANNEL,
           profileId: result.trace.profileId,
+          profileName: result.trace.profileName,
+          autoSwapped: result.trace.autoSwapped,
+          swapReason: result.trace.swapReason,
           modelProvider: result.trace.modelProvider,
           timestamp: new Date().toISOString(),
           conversation: result.trace.conversation,
@@ -154,28 +176,17 @@ export function useConversationSession() {
   async function resetSession() {
     setChatError('');
     try {
-      await fetch(`/api/lilyai/conversation/state/${WEBCHAT_CONVERSATION_ID}`, {
-        method: 'DELETE',
-      });
+      await fetch(`/api/lilyai/conversation/state/${WEBCHAT_CONVERSATION_ID}`, {method: 'DELETE'});
     } finally {
       setTurns([]);
     }
   }
 
-  const latestEmotion =
-    [...turns].reverse().find((t) => t.conversation?.emotion)?.conversation?.emotion ?? 'neutral';
+  const latestEmotion = [...turns].reverse().find((t) => t.conversation?.emotion)?.conversation?.emotion ?? 'neutral';
 
   return {
-    profileId,
-    turns,
-    sending,
-    chatError,
-    activeProviderId,
-    providers,
-    feedbackStats,
-    latestEmotion,
-    changeProfile,
-    sendMessage,
-    resetSession,
+    profileId, autoSwapEnabled, taskRoles, turns, sending, chatError,
+    activeProviderId, providers, feedbackStats, latestEmotion,
+    toggleAutoSwap, changeProfile, sendMessage, resetSession, refreshAssistantMeta,
   };
 }

@@ -14,6 +14,7 @@ import {mountLilyAiConversationRoutes} from './httpConversationRoutes.ts';
 import {mountLilyAiDocsRoutes} from './httpDocsRoutes.ts';
 import {mountLilyAiPersistenceRoutes} from './httpPersistenceRoutes.ts';
 import {mountLilyAiProjectMemoryRoutes} from './httpProjectMemoryRoutes.ts';
+import {mountLilyAiRoleRoutes} from './httpRoleRoutes.ts';
 import {mountLilyAiRosterRoutes} from './httpRosterRoutes.ts';
 import {getBodyObject, mountLilyAiStateRoutes} from './httpStateRoutes.ts';
 import {mountLilyAiSummaryRoutes} from './httpSummaryRoutes.ts';
@@ -97,6 +98,7 @@ export function createLilyAiExpressRouter(deps: LilyAiHttpDeps): Router {
       ok: true,
       data: {
         activeProfileId: personality.getActiveProfileId(),
+        autoSwapEnabled: personality.isAutoSwapEnabled(),
         personality: personality.getProfile(),
         routesCount: router.listRoutes().length,
         rolesCount: roles.listRoles().length,
@@ -178,6 +180,7 @@ export function createLilyAiExpressRouter(deps: LilyAiHttpDeps): Router {
     modelRouter,
   });
   mountLilyAiCodingAgentRoutes(http, {mcp, mcpSync, modelRouter, knowledge, projectMemory, memory, persistence, usageLogs, gateway});
+  mountLilyAiRoleRoutes(http, {personality, topics});
 
   http.get('/roles', (_req, res) => {
     res.json({ok: true, data: roles.listRoles()});

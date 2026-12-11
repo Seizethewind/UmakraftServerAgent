@@ -78,7 +78,7 @@ export async function runConversationalTurn(params: ConversationalTurnParams): P
   const {ctx, modelRouter, learning, conversation, tools, mcpSync, behavior, authorizeTool} = params;
   const basePlan = conversation?.planTurn(ctx);
   const prepared = tools
-    ? await prepareAuthorizedLlmTools(tools, ctx.role, mcpSync)
+    ? await prepareAuthorizedLlmTools(tools, ctx.role, mcpSync, ctx.personality.toolGroups)
     : {declarations: [], registryNameByLlmName: new Map<string, string>()};
 
   const plan = basePlan

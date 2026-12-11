@@ -10,6 +10,7 @@ import {DocsView} from './components/DocsView.tsx';
 import {LauncherHome} from './components/LauncherHome.tsx';
 import {LiveMonitorView} from './components/LiveMonitorView.tsx';
 import {MemoryBlueprintView} from './components/MemoryBlueprintView.tsx';
+import {RolesView} from './components/RolesView.tsx';
 import {RosterView} from './components/RosterView.tsx';
 import {SettingsView} from './components/SettingsView.tsx';
 import {TopGearBar} from './components/TopGearBar.tsx';
@@ -79,6 +80,13 @@ export default function App() {
           <MemoryBlueprintView onBack={() => setActiveView('home')} />
         )}
 
+        {activeView === 'roles' && (
+          <RolesView
+            onBack={() => setActiveView('home')}
+            onRolesChanged={() => void session.refreshAssistantMeta()}
+          />
+        )}
+
         {activeView === 'webchat' && (
           <section className="mx-auto max-w-7xl px-6 py-8 space-y-6">
             <div className="flex items-center gap-3">
@@ -100,10 +108,13 @@ export default function App() {
 
             <ConversationConsole
               profileId={session.profileId}
+              autoSwapEnabled={session.autoSwapEnabled}
+              taskRoles={session.taskRoles}
               turns={session.turns}
               sending={session.sending}
               errorText={session.chatError}
               latestEmotion={session.latestEmotion}
+              onToggleAutoSwap={session.toggleAutoSwap}
               onProfileChange={session.changeProfile}
               onSendMessage={session.sendMessage}
               onResetSession={session.resetSession}
