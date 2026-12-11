@@ -27,6 +27,8 @@ import {
   memberRoster,
   personalityProfiles,
   platformApiKeys,
+  projectBlueprints,
+  projectMemoryEntries,
   systemSettings,
   tasks,
   unverifiedDocs,
@@ -48,6 +50,8 @@ export interface PersistenceCounts {
   memberRoster: number;
   unverifiedDocs: number;
   platformApiKeys: number;
+  projectBlueprints?: number;
+  projectMemoryEntries?: number;
 }
 
 export async function queryNeonTableCounts(
@@ -67,6 +71,8 @@ export async function queryNeonTableCounts(
     rosterC,
     unverifiedC,
     apiKeysC,
+    bpC,
+    pmC,
   ] = await Promise.all([
     db.select({c: count()}).from(memoryTurns),
     db.select({c: count()}).from(memoryFacts),
@@ -81,6 +87,8 @@ export async function queryNeonTableCounts(
     db.select({c: count()}).from(memberRoster),
     db.select({c: count()}).from(unverifiedDocs),
     db.select({c: count()}).from(platformApiKeys),
+    db.select({c: count()}).from(projectBlueprints),
+    db.select({c: count()}).from(projectMemoryEntries),
   ]);
 
   return {
@@ -97,6 +105,8 @@ export async function queryNeonTableCounts(
     memberRoster: Number(rosterC[0]?.c ?? 0),
     unverifiedDocs: Number(unverifiedC[0]?.c ?? 0),
     platformApiKeys: Number(apiKeysC[0]?.c ?? 0),
+    projectBlueprints: Number(bpC[0]?.c ?? 0),
+    projectMemoryEntries: Number(pmC[0]?.c ?? 0),
   };
 }
 

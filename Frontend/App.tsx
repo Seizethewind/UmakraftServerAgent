@@ -9,6 +9,7 @@ import {ConversationConsole} from './components/ConversationConsole.tsx';
 import {DocsView} from './components/DocsView.tsx';
 import {LauncherHome} from './components/LauncherHome.tsx';
 import {LiveMonitorView} from './components/LiveMonitorView.tsx';
+import {MemoryBlueprintView} from './components/MemoryBlueprintView.tsx';
 import {RosterView} from './components/RosterView.tsx';
 import {SettingsView} from './components/SettingsView.tsx';
 import {TopGearBar} from './components/TopGearBar.tsx';
@@ -72,6 +73,10 @@ export default function App() {
               setActiveView('config');
             }}
           />
+        )}
+
+        {activeView === 'memory' && (
+          <MemoryBlueprintView onBack={() => setActiveView('home')} />
         )}
 
         {activeView === 'webchat' && (

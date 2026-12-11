@@ -1,30 +1,13 @@
 import {
-  createDiscordAdapter,
-  createDiscordApi,
-  createDiscordGateway,
-  type DiscordAdapter,
-  type DiscordApi,
-  type DiscordConfig,
-  type DiscordGateway,
+  createDiscordAdapter, createDiscordApi, createDiscordGateway,
+  type DiscordAdapter, type DiscordApi, type DiscordConfig, type DiscordGateway,
 } from '../Discord/index.ts';
 import {
-  createMcpBridge,
-  createMcpSecretSyncer,
-  type McpBridge,
-  type McpSecretSyncer,
+  createMcpBridge, createMcpSecretSyncer, type McpBridge, type McpSecretSyncer,
 } from '../Mcp/index.ts';
 import {
-  createTelegramAdapter,
-  createTelegramApi,
-  createTelegramPoller,
-  createTelegramUpdateProcessor,
-  registerTelegramMobileRoutes,
-  type ProcessedUpdateResult,
-  type TelegramAdapter,
-  type TelegramApi,
-  type TelegramConfig,
-  type TelegramPoller,
-  type TelegramRawUpdate,
+  createTelegramAdapter, createTelegramApi, createTelegramPoller, createTelegramUpdateProcessor, registerTelegramMobileRoutes,
+  type ProcessedUpdateResult, type TelegramAdapter, type TelegramApi, type TelegramConfig, type TelegramPoller, type TelegramRawUpdate,
 } from '../Telegram/index.ts';
 import {createToolRegistry, registerDefaultWebTools, type ToolRegistry} from '../Tools/index.ts';
 import {createAgentCore, type AgentCore} from './AgentCore/index.ts';
@@ -48,7 +31,10 @@ import {createGatewayRuntime, type ApiKeyStore, type GatewayRuntime} from './Gat
 import {createKnowledgeStore, type KnowledgeStore} from './Knowledge/index.ts';
 import {createLearningStore, type LearningStore} from './Learning/index.ts';
 import {registerLilyAiToolRoutes} from './mcpToolRoutes.ts';
-import {createMemoryStore, createRollingSummaryStore, summarizeOverflowTurns, type MemoryStore, type RollingSummaryStore} from './Memory/index.ts';
+import {
+  createMemoryStore, createProjectBlueprintStore, createRollingSummaryStore, summarizeOverflowTurns,
+  type MemoryStore, type ProjectBlueprintStore, type RollingSummaryStore,
+} from './Memory/index.ts';
 import {
   createGeminiProvider,
   createModelRouter,
@@ -81,6 +67,7 @@ export interface LilyAiSystem {
   topics: TopicClassifier;
   memory: MemoryStore;
   summaries: RollingSummaryStore;
+  projectMemory: ProjectBlueprintStore;
   personality: PersonalityManager;
   tasks: TaskManager;
   knowledge: KnowledgeStore;
@@ -130,6 +117,7 @@ export function createLilyAiSystem(config: OrchestratorConfig = {}): LilyAiSyste
   const topics = createTopicClassifier();
   const memory = createMemoryStore({persistDir, hooks: hooksSync.memory});
   const summaries = createRollingSummaryStore({persistDir, hooks: hooksSync.summaries});
+  const projectMemory = createProjectBlueprintStore({persistDir, hooks: hooksSync.projectMemory});
   const personality = createPersonalityManager({persistDir, hooks: hooksSync.personality});
   const tasks = createTaskManager({persistDir, hooks: hooksSync.tasks});
   const knowledge = createKnowledgeStore({persistDir, hooks: hooksSync.knowledge});
@@ -165,11 +153,11 @@ export function createLilyAiSystem(config: OrchestratorConfig = {}): LilyAiSyste
   registerSystemCapabilities({router, tools, roles, mcp, discordApi, telegramApi});
   registerTelegramMobileRoutes({router, tools, mcp});
   registerLilyAiToolRoutes({router, tools, mcpSync});
-  registerBuiltInAgentTools({tools, mcp, mcpSync, memory, knowledge, tasks, discordApi, telegramApi, roster, rosterSync});
+  registerBuiltInAgentTools({tools, mcp, mcpSync, memory, knowledge, tasks, discordApi, telegramApi, roster, rosterSync, projectMemory, summaries, roles});
   void mcpSync.sync();
 
   const hooks = buildBehaviorToolHooks({tools, roles});
-  const hybridRecall = buildAgentHybridRecall({tracker: persistence, memory, knowledge});
+  const hybridRecall = buildAgentHybridRecall({tracker: persistence, memory, knowledge, projectMemory});
   const agent = createAgentCore({
     router, roles, topics, memory, personality, tasks, knowledge, learning, behavior,
     modelRouter, conversation, tools, mcpSync, roster, rosterSync, summaries, hybridRecall, ...hooks,
@@ -185,10 +173,10 @@ export function createLilyAiSystem(config: OrchestratorConfig = {}): LilyAiSyste
   const telegram = createTelegramAdapter(telegramConfig, channelRouter, telegramApi);
   const processTelegramUpdate = createTelegramUpdateProcessor(telegramApi, telegram, (id) => claimInboundOnce(`telegram:${id}`));
   const telegramPoller = createTelegramPoller(telegramApi, processTelegramUpdate);
-  const stores = {memory, summaries, knowledge, unverifiedDocs, apiKeys, resilience: gateway.resilience, learning, tasks, personality, conversation, mcp, usageLogs, roster};
+  const stores = {memory, summaries, projectMemory, knowledge, unverifiedDocs, apiKeys, resilience: gateway.resilience, learning, tasks, personality, conversation, mcp, usageLogs, roster};
 
   return {
-    agent, router, roles, topics, memory, summaries, personality, tasks, knowledge, unverifiedDocs, apiKeys, gateway, learning,
+    agent, router, roles, topics, memory, summaries, projectMemory, personality, tasks, knowledge, unverifiedDocs, apiKeys, gateway, learning,
     behavior, modelRouter, conversation, tools, mcp, mcpSync, persistence, usageLogs,
     roster, rosterSync, localSnapshotReaders: buildLocalSnapshotReaders(stores),
     initPersistence: async () => { const ok = await hydrateLilyFromNeon(persistence, stores); if (ok) await mcpSync.sync(); return ok; },

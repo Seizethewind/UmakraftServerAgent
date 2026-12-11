@@ -23,6 +23,10 @@ export const memoryTurns = pgTable('memory_turns', {
 export const memoryFacts = pgTable('memory_facts', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
+  category: text('category'),
+  projectId: text('project_id'),
+  senderId: text('sender_id'),
+  visibility: text('visibility'),
   embedding: vector('embedding', {dimensions: 1536}),
   updatedAt: text('updated_at').notNull(),
 });
@@ -145,6 +149,8 @@ export const memorySummaries = pgTable('memory_summaries', {
   summaryKey: text('summary_key').primaryKey(),
   conversationId: text('conversation_id').notNull(),
   senderId: text('sender_id').notNull(),
+  category: text('category'),
+  projectId: text('project_id'),
   summaryText: text('summary_text').notNull(),
   summarizedTurnCount: integer('summarized_turn_count').notNull(),
   lastTurnTimestamp: text('last_turn_timestamp').notNull(),
@@ -182,4 +188,6 @@ export const platformApiKeys = pgTable('platform_api_keys', {
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
+
+export {projectBlueprints, projectMemoryEntries} from './projectSchema.ts';
 

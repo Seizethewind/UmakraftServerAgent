@@ -8,9 +8,11 @@ import {buildCodingKnowledgeContext} from '../Gateway/knowledgeContext.ts';
 import {dispatchWithRouterFailover} from '../Gateway/streamFailover.ts';
 import {resolveRouterPrimaryTarget} from '../Gateway/upstreamAdapter.ts';
 import type {KnowledgeStore} from '../Knowledge/knowledgeStore.ts';
+import type {MemoryStore, ProjectBlueprintStore} from '../Memory/index.ts';
 import type {ModelRouter} from '../ModelRouter/index.ts';
 import type {LlmChatMessage, LlmToolDefinition} from '../ModelRouter/toolTypes.ts';
 import {extractTextPayload} from './payloadHelpers.ts';
+import {buildCodingProjectContext, recordCodingRunOutcome} from './projectMemorySync.ts';
 import {
   ensurePreMutationSafeguards,
   inspectSandboxWorkspace,
@@ -25,6 +27,8 @@ export interface CodingAgentDeps {
   mcpSync?: McpSecretSyncer;
   modelRouter: ModelRouter;
   knowledge: KnowledgeStore;
+  projectMemory?: ProjectBlueprintStore;
+  memory?: MemoryStore;
   persistence?: PersistenceTracker;
   usageLogs?: UsageLogStore;
   gateway?: GatewayRuntime;
@@ -32,11 +36,12 @@ export interface CodingAgentDeps {
 
 const nowIso = () => new Date().toISOString();
 
-function buildSystemPrompt(serverName: string, branch?: string, files?: string, kb?: string, resume?: string): string {
+function buildSystemPrompt(serverName: string, branch?: string, files?: string, kb?: string, resume?: string, projCtx?: string): string {
   return [
     `You are LilyAi Autonomous Coding Agent operating inside MCP workspace "${serverName}".`,
     'Work methodically: inspect files before editing, use targeted patches/writes, verify with workspace check/test tools, and fix failures before concluding.',
     branch ? `Active Git branch: ${branch}` : '',
+    projCtx ?? '',
     files ? `Workspace file inventory snapshot:\n${files.slice(0, 1800)}` : '',
     resume ? `Prior handoff context:\n${resume}` : '',
     kb ?? '',
@@ -76,8 +81,11 @@ export async function runAutonomousCodingAgent(params: {
   }));
   const allowedNames = new Set(toolDecls.map((t) => t.name));
 
-  const rag = await buildCodingKnowledgeContext({query: request.objective, knowledge: deps.knowledge, persistence: deps.persistence});
-  const basePrompt = buildSystemPrompt(server.name, inspection.branch, inspection.filesPreview, rag.block, inspection.resumeContext);
+  const [rag, projCtx] = await Promise.all([
+    buildCodingKnowledgeContext({query: request.objective, knowledge: deps.knowledge, persistence: deps.persistence}),
+    buildCodingProjectContext({projectId: server.id, query: request.objective, projectMemory: deps.projectMemory, memory: deps.memory, persistence: deps.persistence}),
+  ]);
+  const basePrompt = buildSystemPrompt(server.name, inspection.branch, inspection.filesPreview, rag.block, inspection.resumeContext, projCtx);
   const guard = new GatewayTurnGuard();
   const guardState: GuardState = {prepared: false, mutated: false, branch: inspection.branch};
   const taskId = `agent-${request.serverId}-${Date.now().toString(36)}`;
@@ -163,19 +171,25 @@ export async function runAutonomousCodingAgent(params: {
     }
     deps.usageLogs?.record({
       id: `usage-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      channel: 'gateway',
-      providerId: finalProviderId,
-      modelName: finalModel,
-      promptTokens: totalPrompt,
-      completionTokens: totalCompletion,
-      latencyMs: Math.max(1, Date.now() - startMs),
-      timestamp: nowIso(),
+      channel: 'gateway', providerId: finalProviderId, modelName: finalModel,
+      promptTokens: totalPrompt, completionTokens: totalCompletion,
+      latencyMs: Math.max(1, Date.now() - startMs), timestamp: nowIso(),
+    });
+    recordCodingRunOutcome({
+      projectMemory: deps.projectMemory, memory: deps.memory, serverId: request.serverId,
+      taskId, objective: request.objective, answer: finalAnswer, branch: guardState.branch,
+      checkpointId: guardState.checkpointId, ok: true, mutated: guardState.mutated,
     });
     emit({type: 'done', timestamp: nowIso(), modelName: finalModel, branch: guardState.branch, checkpointId: guardState.checkpointId, ok: true, message: 'Completed.'});
     return {ok: true, serverId: request.serverId, modelName: finalModel, providerId: finalProviderId, checkpointId: guardState.checkpointId, branch: guardState.branch, answer: finalAnswer, roundsUsed, promptTokens: totalPrompt, completionTokens: totalCompletion};
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Coding agent run failed.';
     if (guardState.mutated) await saveSandboxHandoffNote(deps.mcp, request.serverId, capsByName, `Run interrupted (${message}) for objective: ${request.objective}`);
+    recordCodingRunOutcome({
+      projectMemory: deps.projectMemory, memory: deps.memory, serverId: request.serverId,
+      taskId, objective: request.objective, answer: finalAnswer, branch: guardState.branch,
+      checkpointId: guardState.checkpointId, ok: false, mutated: guardState.mutated, error: message,
+    });
     emit({type: 'error', timestamp: nowIso(), ok: false, message});
     return {ok: false, serverId: request.serverId, modelName: finalModel, providerId: finalProviderId, checkpointId: guardState.checkpointId, branch: guardState.branch, answer: finalAnswer, roundsUsed, promptTokens: totalPrompt, completionTokens: totalCompletion, error: message};
   }

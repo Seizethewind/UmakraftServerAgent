@@ -10,6 +10,7 @@ import {
 import type {ToolRegistry} from '../Tools/index.ts';
 import type {PendingConfirmation} from './Behavior/index.ts';
 import {assertMcpToolAuthorized} from './mcpToolRoutes.ts';
+import {canRoleReadProjectMemory, OPERATOR_ONLY_READ_TOOLS} from './projectToolWiring.ts';
 import type {RoleManager, RoleProfile} from './Role/index.ts';
 import type {ExtendedLilyAiRouter} from './Router/index.ts';
 import type {NormalizedMessage, RouteResponse, RouteRule} from './types.ts';
@@ -84,6 +85,9 @@ export function buildBehaviorToolHooks(deps: {
     toolName: string,
     message: NormalizedMessage,
   ): string | null {
+    if (OPERATOR_ONLY_READ_TOOLS.has(toolName) && !canRoleReadProjectMemory(role)) {
+      return `Role "${role.id}" cannot access "${toolName}"; owner or operator role required.`;
+    }
     const meta = tools.list().find((t) => t.name === toolName);
     const isSelfService = toolName === 'roster_link_self';
     if (

@@ -16,6 +16,8 @@ export interface PersistenceCounts {
   memberRoster: number;
   unverifiedDocs: number;
   platformApiKeys: number;
+  projectBlueprints?: number;
+  projectMemoryEntries?: number;
 }
 
 export interface PersistenceStatusData {
@@ -42,10 +44,12 @@ export interface EmbeddingProbeReport {
 }
 
 export interface HybridSearchHit {
-  source: 'knowledge' | 'memory_fact';
+  source: 'knowledge' | 'memory_fact' | 'project_memory';
   id: string;
   title: string;
   snippet: string;
+  category?: string;
+  projectId?: string;
   semanticScore: number;
   keywordScore: number;
   combinedScore: number;

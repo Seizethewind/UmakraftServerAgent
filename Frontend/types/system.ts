@@ -1,4 +1,4 @@
-export type AppView = 'home' | 'monitor' | 'roster' | 'docs' | 'keys' | 'coding-agent' | 'webchat' | 'config' | 'settings';
+export type AppView = 'home' | 'monitor' | 'roster' | 'docs' | 'keys' | 'coding-agent' | 'memory' | 'webchat' | 'config' | 'settings';
 
 export type ProbeStatus = 'ok' | 'error' | 'unconfigured';
 

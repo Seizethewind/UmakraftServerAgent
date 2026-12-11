@@ -3,11 +3,13 @@ import type {ToolRegistry} from '../../Tools/index.ts';
 import type {BehaviorAction, BehaviorEngine, PendingConfirmation} from '../Behavior/index.ts';
 import {buildTurnContext} from '../Context/index.ts';
 import type {ConversationEngine} from '../Conversation/index.ts';
+import type {HybridRecallParams} from '../Database/index.ts';
 import type {KnowledgeEntry, KnowledgeStore} from '../Knowledge/index.ts';
 import type {LearningStore} from '../Learning/index.ts';
-import type {MemoryFact, MemoryStore, RollingSummaryStore} from '../Memory/index.ts';
+import {defaultCategoriesForChannel, type MemoryFact, type MemoryStore, type RollingSummaryStore} from '../Memory/index.ts';
 import type {ModelRouter} from '../ModelRouter/index.ts';
 import type {PersonalityManager} from '../Personality/index.ts';
+import {canRoleReadProjectMemory} from '../projectToolWiring.ts';
 import {buildSystemPromptSnapshot} from '../Prompts/index.ts';
 import {composeResponse} from '../Response/index.ts';
 import type {RoleId, RoleManager, RoleProfile} from '../Role/index.ts';
@@ -41,7 +43,7 @@ export interface AgentCoreDeps {
   isWriteAction?: (rule: RouteRule, effectiveToolName: string) => boolean;
   authorizeTool?: (role: RoleProfile, toolName: string, message: NormalizedMessage) => string | null;
   executeConfirmedTool?: (pending: PendingConfirmation, message: NormalizedMessage) => Promise<RouteResponse>;
-  hybridRecall?: (query: string) => Promise<{facts: MemoryFact[]; knowledge: KnowledgeEntry[]}>;
+  hybridRecall?: (query: string | HybridRecallParams) => Promise<{facts: MemoryFact[]; knowledge: KnowledgeEntry[]}>;
 }
 
 export interface AgentTrace {
@@ -67,19 +69,7 @@ export interface AgentCore {
 }
 
 export function createAgentCore(deps: AgentCoreDeps): AgentCore {
-  const {
-    router,
-    roles,
-    topics,
-    memory,
-    personality,
-    tasks,
-    knowledge,
-    learning,
-    behavior,
-    modelRouter,
-    conversation,
-  } = deps;
+  const {router, roles, topics, memory, personality, tasks, knowledge, learning, behavior, modelRouter, conversation} = deps;
 
   async function processMessage(message: NormalizedMessage): Promise<AgentProcessResult> {
     if (deps.roster && message.channel === 'discord') {
@@ -93,9 +83,17 @@ export function createAgentCore(deps: AgentCoreDeps): AgentCore {
     const role = roles.resolveRole(message);
     const topicMatch = topics.classify(message);
     const activeProfile = personality.getProfile();
+    const allowProjectRead = canRoleReadProjectMemory(role);
+    const projectId = typeof message.metadata?.projectId === 'string' ? message.metadata.projectId : undefined;
     const recalled = deps.hybridRecall
-      ? await deps.hybridRecall(message.text)
-      : {facts: memory.recallFacts(message.text), knowledge: knowledge.searchDocuments(message.text, 3)};
+      ? await deps.hybridRecall({query: message.text, channel: message.channel, roleId: role.id, senderId: message.senderId, projectId, allowProjectRead})
+      : {
+          facts: memory.recallFacts(message.text, {
+            categories: defaultCategoriesForChannel(message.channel).filter((c) => allowProjectRead || c !== 'project'),
+            senderId: message.senderId, allowOperator: allowProjectRead,
+          }),
+          knowledge: knowledge.searchDocuments(message.text, 3),
+        };
     const ctx = buildTurnContext({
       message, role, topic: topicMatch, personality: activeProfile,
       recentTurns: memory.getRecentTurns(message.conversationId, 6, message.senderId),
@@ -122,11 +120,7 @@ export function createAgentCore(deps: AgentCoreDeps): AgentCore {
       const missing = behavior.evaluateMissingInput(ctx);
       if (missing) {
         behaviorAction = missing.action;
-        response = composeResponse(ctx, {
-          ok: true,
-          body: missing.prompt ?? 'Additional details required.',
-          payload: {rulesApplied: missing.rulesApplied},
-        });
+        response = composeResponse(ctx, {ok: true, body: missing.prompt ?? 'Additional details required.', payload: {rulesApplied: missing.rulesApplied}});
       } else {
         const matchedRule = router.matchRule(message);
         if (matchedRule) {
@@ -141,15 +135,8 @@ export function createAgentCore(deps: AgentCoreDeps): AgentCore {
           });
           if (builtIn) { response = builtIn; } else {
             const turnResult = await runConversationalTurn({
-              ctx,
-              modelRouter,
-              learning,
-              conversation,
-              tools: deps.tools,
-              mcpSync: deps.mcpSync,
-              behavior,
-              roles,
-              authorizeTool: deps.authorizeTool,
+              ctx, modelRouter, learning, conversation, tools: deps.tools,
+              mcpSync: deps.mcpSync, behavior, roles, authorizeTool: deps.authorizeTool,
             });
             response = turnResult.response;
             modelProvider = turnResult.modelProvider;
@@ -161,30 +148,19 @@ export function createAgentCore(deps: AgentCoreDeps): AgentCore {
     }
 
     memory.recordTurn({
-      channel: message.channel,
-      conversationId: message.conversationId,
-      senderId: message.senderId,
-      senderName: message.senderName,
-      userText: message.text,
-      replyText: response.replyText,
-      topic: conversationTrace?.activeTopic ?? topicMatch.topic,
-      timestamp: message.timestamp,
+      channel: message.channel, conversationId: message.conversationId,
+      senderId: message.senderId, senderName: message.senderName,
+      userText: message.text, replyText: response.replyText,
+      topic: conversationTrace?.activeTopic ?? topicMatch.topic, timestamp: message.timestamp,
     });
     deps.onTurnRecorded?.(message);
 
     return {
       response,
       trace: {
-        role: role.id,
-        profileId: activeProfile.id,
-        topic: topicMatch.topic,
-        confidence: topicMatch.confidence,
-        behaviorAction,
-        modelProvider,
-        routeMatched,
-        promptSnapshot: buildSystemPromptSnapshot(ctx),
-        memoryRecorded: true,
-        conversation: conversationTrace,
+        role: role.id, profileId: activeProfile.id, topic: topicMatch.topic, confidence: topicMatch.confidence,
+        behaviorAction, modelProvider, routeMatched, promptSnapshot: buildSystemPromptSnapshot(ctx),
+        memoryRecorded: true, conversation: conversationTrace,
       },
     };
   }

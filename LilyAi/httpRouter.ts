@@ -13,6 +13,7 @@ import {mountLilyAiAssistantRoutes} from './httpAssistantRoutes.ts';
 import {mountLilyAiConversationRoutes} from './httpConversationRoutes.ts';
 import {mountLilyAiDocsRoutes} from './httpDocsRoutes.ts';
 import {mountLilyAiPersistenceRoutes} from './httpPersistenceRoutes.ts';
+import {mountLilyAiProjectMemoryRoutes} from './httpProjectMemoryRoutes.ts';
 import {mountLilyAiRosterRoutes} from './httpRosterRoutes.ts';
 import {getBodyObject, mountLilyAiStateRoutes} from './httpStateRoutes.ts';
 import {mountLilyAiSummaryRoutes} from './httpSummaryRoutes.ts';
@@ -23,7 +24,7 @@ import type {UnverifiedDocsStore} from './Docs/index.ts';
 import type {RosterStore, RosterSyncService} from './Roster/index.ts';
 import type {KnowledgeStore} from './Knowledge/index.ts';
 import type {LearningStore} from './Learning/index.ts';
-import type {MemoryStore, RollingSummaryStore} from './Memory/index.ts';
+import type {MemoryStore, ProjectBlueprintStore, RollingSummaryStore} from './Memory/index.ts';
 import type {ModelRouter} from './ModelRouter/index.ts';
 import type {PersonalityManager} from './Personality/index.ts';
 import type {RoleManager} from './Role/index.ts';
@@ -50,6 +51,7 @@ export interface LilyAiHttpDeps {
   roster?: RosterStore;
   rosterSync?: RosterSyncService;
   summaries?: RollingSummaryStore;
+  projectMemory?: ProjectBlueprintStore;
   unverifiedDocs?: UnverifiedDocsStore;
   mcp?: McpBridge;
   mcpSync?: McpSecretSyncer;
@@ -81,6 +83,7 @@ export function createLilyAiExpressRouter(deps: LilyAiHttpDeps): Router {
     roster,
     rosterSync,
     summaries,
+    projectMemory,
     unverifiedDocs,
     mcp,
     mcpSync,
@@ -147,6 +150,7 @@ export function createLilyAiExpressRouter(deps: LilyAiHttpDeps): Router {
   });
 
   mountLilyAiStateRoutes(http, {memory, personality, tasks});
+  mountLilyAiProjectMemoryRoutes(http, {memory, summaries, projectMemory, mcp});
   mountLilyAiAssistantRoutes(http, {
     agent,
     personality,
@@ -173,7 +177,7 @@ export function createLilyAiExpressRouter(deps: LilyAiHttpDeps): Router {
     resilience: gateway?.resilience,
     modelRouter,
   });
-  mountLilyAiCodingAgentRoutes(http, {mcp, mcpSync, modelRouter, knowledge, persistence, usageLogs, gateway});
+  mountLilyAiCodingAgentRoutes(http, {mcp, mcpSync, modelRouter, knowledge, projectMemory, memory, persistence, usageLogs, gateway});
 
   http.get('/roles', (_req, res) => {
     res.json({ok: true, data: roles.listRoles()});

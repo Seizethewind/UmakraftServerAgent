@@ -99,21 +99,15 @@ export type {
   RecordFeedbackInput,
 } from './Learning/index.ts';
 export {
-  buildDeterministicSummary,
-  buildSummaryKey,
-  createMemoryStore,
-  createRollingSummaryStore,
-  summarizeOverflowTurns,
+  MEMORY_CATEGORIES, buildDeterministicSummary, buildSummaryKey, createMemoryStore,
+  createProjectBlueprintStore, createRollingSummaryStore, defaultCategoriesForChannel,
+  normalizeMemoryCategory, normalizeProjectId, scrubMemorySecrets, summarizeOverflowTurns,
 } from './Memory/index.ts';
 export type {
-  MemoryFact,
-  MemoryStore,
-  MemoryStoreOptions,
-  MemoryTurn,
-  RollingMemorySummary,
-  RollingSummaryStore,
-  RollingSummaryStoreHooks,
-  RollingSummaryStoreOptions,
+  BlueprintProposal, MemoryCategory, MemoryFact, MemoryFactFilter, MemoryFactMeta,
+  MemoryStore, MemoryStoreOptions, MemoryTurn, MemoryVisibility, ProjectBlueprint,
+  ProjectBlueprintPatch, ProjectBlueprintStore, ProjectMemoryEntry, RollingMemorySummary,
+  RollingSummaryStore, RollingSummaryStoreHooks, RollingSummaryStoreOptions,
 } from './Memory/index.ts';
 export {
   createGeminiProvider,

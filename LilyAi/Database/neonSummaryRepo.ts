@@ -1,5 +1,6 @@
 import {eq} from 'drizzle-orm';
 import type {RollingMemorySummary} from '../Memory/rollingSummary.ts';
+import type {MemoryCategory} from '../Memory/memoryTypes.ts';
 import type {LilyNeonDb} from './neonClient.ts';
 import {memorySummaries} from './schema.ts';
 
@@ -8,6 +9,8 @@ export const SUMMARY_DDL_STATEMENTS: ReadonlyArray<string> = [
     summary_key TEXT PRIMARY KEY,
     conversation_id TEXT NOT NULL,
     sender_id TEXT NOT NULL,
+    category TEXT,
+    project_id TEXT,
     summary_text TEXT NOT NULL,
     summarized_turn_count INTEGER NOT NULL,
     last_turn_timestamp TEXT NOT NULL,
@@ -25,6 +28,8 @@ export async function loadSummariesFromNeon(
     summaryKey: row.summaryKey,
     conversationId: row.conversationId,
     senderId: row.senderId,
+    category: (row.category as MemoryCategory | null) ?? undefined,
+    projectId: row.projectId ?? undefined,
     summaryText: row.summaryText,
     summarizedTurnCount: row.summarizedTurnCount,
     lastTurnTimestamp: row.lastTurnTimestamp,
@@ -42,6 +47,8 @@ export async function upsertSummaryToNeon(
       summaryKey: summary.summaryKey,
       conversationId: summary.conversationId,
       senderId: summary.senderId,
+      category: summary.category ?? null,
+      projectId: summary.projectId ?? null,
       summaryText: summary.summaryText,
       summarizedTurnCount: summary.summarizedTurnCount,
       lastTurnTimestamp: summary.lastTurnTimestamp,
@@ -50,6 +57,8 @@ export async function upsertSummaryToNeon(
     .onConflictDoUpdate({
       target: memorySummaries.summaryKey,
       set: {
+        category: summary.category ?? null,
+        projectId: summary.projectId ?? null,
         summaryText: summary.summaryText,
         summarizedTurnCount: summary.summarizedTurnCount,
         lastTurnTimestamp: summary.lastTurnTimestamp,

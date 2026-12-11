@@ -1,7 +1,9 @@
 import type {McpSecretSyncer} from '../../Mcp/index.ts';
 import type {ToolRegistry} from '../../Tools/index.ts';
 import type {PersistenceTracker, UsageLogStore} from '../Database/index.ts';
+import {buildCodingProjectContext} from '../CodingAgent/projectMemorySync.ts';
 import type {KnowledgeStore} from '../Knowledge/knowledgeStore.ts';
+import type {ProjectBlueprintStore} from '../Memory/index.ts';
 import type {LlmChatMessage, ModelRouter} from '../ModelRouter/index.ts';
 import {classifyToolOutputsForSelfHeal, GatewayTurnGuard} from './codingErrorClassifier.ts';
 import {applyContextBudget, resolveTaskSessionId, syncTaskSessionAndContext} from './contextBudgeter.ts';
@@ -19,6 +21,7 @@ import {resolveRouterPrimaryTarget} from './upstreamAdapter.ts';
 export interface CodingExecutorDeps {
   modelRouter: ModelRouter;
   knowledge: KnowledgeStore;
+  projectMemory?: ProjectBlueprintStore;
   persistence?: PersistenceTracker;
   tools?: ToolRegistry;
   mcpSync?: McpSecretSyncer;
@@ -36,6 +39,7 @@ export async function executeCodingChatCompletion(params: {
   request: OpenAiChatRequest;
   sse?: OpenAiSseWriter;
   taskId?: string;
+  projectId?: string;
 }): Promise<ReturnType<typeof buildChatCompletionJson> | null> {
   const {deps, key, request, sse} = params;
   if (!Array.isArray(request.messages) || request.messages.length === 0) {
@@ -52,11 +56,14 @@ export async function executeCodingChatCompletion(params: {
 
   let systemPrompt = callerSystemPrompt;
   if (key.injectKnowledge) {
-    const rag = await buildCodingKnowledgeContext({
-      query: extractLatestUserQuery(request.messages),
-      knowledge: deps.knowledge,
-      persistence: deps.persistence,
-    });
+    const query = extractLatestUserQuery(request.messages);
+    const [rag, projCtx] = await Promise.all([
+      buildCodingKnowledgeContext({query, knowledge: deps.knowledge, persistence: deps.persistence}),
+      params.projectId && deps.projectMemory
+        ? buildCodingProjectContext({projectId: params.projectId, query, projectMemory: deps.projectMemory, persistence: deps.persistence})
+        : Promise.resolve(''),
+    ]);
+    if (projCtx) systemPrompt = systemPrompt ? `${systemPrompt}\n\n${projCtx}` : projCtx;
     if (rag.block) systemPrompt = systemPrompt ? `${systemPrompt}\n\n${rag.block}` : rag.block;
   }
 

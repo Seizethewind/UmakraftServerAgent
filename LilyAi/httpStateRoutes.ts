@@ -1,5 +1,5 @@
 import type {Request, Response, Router} from 'express';
-import type {MemoryStore} from './Memory/index.ts';
+import {normalizeMemoryCategory, normalizeProjectId, type MemoryStore} from './Memory/index.ts';
 import type {PersonalityManager, PersonalityTone} from './Personality/index.ts';
 import type {LilyTaskStatus, TaskManager} from './Task/index.ts';
 
@@ -41,6 +41,12 @@ export function mountLilyAiStateRoutes(
 
   http.get('/memory', (req, res) => {
     const query = typeof req.query.q === 'string' ? req.query.q : undefined;
+    const category = typeof req.query.category === 'string' && req.query.category.trim()
+      ? [normalizeMemoryCategory(req.query.category)]
+      : undefined;
+    const projectId = typeof req.query.projectId === 'string' && req.query.projectId.trim()
+      ? normalizeProjectId(req.query.projectId)
+      : undefined;
     const conversationId =
       typeof req.query.conversationId === 'string'
         ? req.query.conversationId
@@ -49,7 +55,7 @@ export function mountLilyAiStateRoutes(
       ok: true,
       data: {
         stats: memory.getStats(),
-        facts: memory.recallFacts(query),
+        facts: memory.recallFacts(query, {categories: category, projectId, allowOperator: true}),
         recentTurns: memory.getRecentTurns(conversationId, 12),
       },
     });
@@ -69,7 +75,12 @@ export function mountLilyAiStateRoutes(
       });
       return;
     }
-    res.json({ok: true, data: memory.rememberFact(body.key, body.value)});
+    const saved = memory.rememberFact(body.key, body.value, {
+      category: body.category ? normalizeMemoryCategory(body.category) : 'project',
+      projectId: typeof body.projectId === 'string' ? normalizeProjectId(body.projectId) : 'default',
+      visibility: body.visibility === 'operator' || body.visibility === 'personal' ? body.visibility : 'shared',
+    });
+    res.json({ok: true, data: saved});
   });
 
   http.delete('/memory/facts/:key', (req, res) => {

@@ -10,6 +10,7 @@ import {
 import type {PersistenceTracker, UsageLogStore} from './Database/index.ts';
 import type {GatewayRuntime} from './Gateway/index.ts';
 import type {KnowledgeStore} from './Knowledge/knowledgeStore.ts';
+import type {MemoryStore, ProjectBlueprintStore} from './Memory/index.ts';
 import type {ModelRouter} from './ModelRouter/index.ts';
 
 export interface CodingAgentRouteDeps {
@@ -17,6 +18,8 @@ export interface CodingAgentRouteDeps {
   mcpSync?: McpSecretSyncer;
   modelRouter: ModelRouter;
   knowledge: KnowledgeStore;
+  projectMemory?: ProjectBlueprintStore;
+  memory?: MemoryStore;
   persistence?: PersistenceTracker;
   usageLogs?: UsageLogStore;
   gateway?: GatewayRuntime;
@@ -128,6 +131,8 @@ export function mountLilyAiCodingAgentRoutes(http: Router, deps: CodingAgentRout
           mcpSync: deps.mcpSync,
           modelRouter: deps.modelRouter,
           knowledge: deps.knowledge,
+          projectMemory: deps.projectMemory,
+          memory: deps.memory,
           persistence: deps.persistence,
           usageLogs: deps.usageLogs,
           gateway: deps.gateway,

@@ -44,10 +44,19 @@ export {
   insertMemoryTurnToNeon,
   loadMemoryFromNeon,
   queryTurnsFromNeon,
-  searchMemoryFactsHybrid,
   upsertMemoryFactToNeon,
 } from './neonMemoryRepo.ts';
+export {searchMemoryFactsHybrid} from './neonMemorySearch.ts';
 export type {HybridSearchHit} from './neonMemoryRepo.ts';
+export {
+  buildProjectMemoryDdl,
+  deleteBlueprintFromNeon,
+  deleteProjectMemoryFromNeon,
+  loadProjectStateFromNeon,
+  searchProjectMemoryHybrid,
+  upsertBlueprintToNeon,
+  upsertProjectMemoryToNeon,
+} from './neonProjectMemoryRepo.ts';
 export {PersistenceTracker} from './persistenceGateway.ts';
 export type {
   LocalSnapshotReaders,
@@ -65,7 +74,7 @@ export {
   syncKnowledgeUpsertNow,
 } from './lilyHydrationWire.ts';
 export {buildLocalSnapshotReaders, type LilyCoreStores} from './snapshotReaders.ts';
-export {buildAgentHybridRecall} from './hybridRecall.ts';
+export {buildAgentHybridRecall, type HybridRecallParams} from './hybridRecall.ts';
 export {
   insertModelUsageToNeon,
   loadModelUsageFromNeon,

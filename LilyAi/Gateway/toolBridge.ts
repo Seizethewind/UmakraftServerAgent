@@ -19,12 +19,14 @@ function roleForApiKeyScope(scope: ApiKeyScope): RoleProfile {
         description: 'Gateway read-only scope',
         allowedCapabilities: ['tool', 'mcp'],
         canMutateState: false,
+        allowProjectMemoryRead: true,
       }
     : {
         id: 'owner',
         description: 'Gateway read+write scope',
         allowedCapabilities: ['tool', 'mcp'],
         canMutateState: true,
+        allowProjectMemoryRead: true,
       };
 }
 

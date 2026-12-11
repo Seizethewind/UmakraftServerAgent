@@ -138,9 +138,11 @@ export async function handleBuiltInAgentCommand(
     const denied = requireMutation(ctx, 'modify memory');
     if (denied) return denied;
     const eqIdx = trimmed.indexOf('=');
+    const cat = ctx.message.channel === 'telegram' ? 'telegram' : ctx.message.channel === 'discord' ? 'discord' : 'webchat';
     const saved = deps.memory.rememberFact(
       trimmed.slice('remember '.length, eqIdx),
       trimmed.slice(eqIdx + 1),
+      {category: cat, senderId: ctx.message.senderId},
     );
     return composeResponse(ctx, {
       ok: true,
@@ -149,7 +151,11 @@ export async function handleBuiltInAgentCommand(
     });
   }
   if (lower.startsWith('recall')) {
-    const found = deps.memory.recallFacts(trimmed.slice('recall'.length).trim());
+    const allowOp = ctx.role.id === 'owner' || ctx.role.id === 'operator';
+    const found = deps.memory.recallFacts(trimmed.slice('recall'.length).trim(), {
+      senderId: allowOp ? undefined : ctx.message.senderId,
+      allowOperator: allowOp,
+    });
     const body = found.length > 0
       ? found.map((f) => `${f.key}: ${f.value}`).join('\n')
       : 'No matching facts in memory.';

@@ -7,6 +7,7 @@ export interface RoleProfile {
   description: string;
   allowedCapabilities: ReadonlyArray<CapabilityKind>;
   canMutateState: boolean;
+  allowProjectMemoryRead?: boolean;
 }
 
 export interface RoleManagerOptions {
@@ -28,18 +29,21 @@ const DEFAULT_ROLES: Record<RoleId, RoleProfile> = {
     description: 'Full access across tools, MCP, Discord, Telegram, memory, and tasks.',
     allowedCapabilities: ['tool', 'mcp', 'discord', 'telegram'],
     canMutateState: true,
+    allowProjectMemoryRead: true,
   },
   operator: {
     id: 'operator',
     description: 'Operational control across tools, MCP, Discord, and Telegram.',
     allowedCapabilities: ['tool', 'mcp', 'discord', 'telegram'],
     canMutateState: true,
+    allowProjectMemoryRead: true,
   },
   assistant: {
     id: 'assistant',
     description: 'Standard assistant role with read/tool access.',
     allowedCapabilities: ['tool', 'mcp'],
     canMutateState: false,
+    allowProjectMemoryRead: false,
   },
   guest: {
     id: 'guest',

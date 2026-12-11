@@ -8,6 +8,7 @@ import type {McpSecretSyncer} from '../../Mcp/index.ts';
 import type {ToolRegistry} from '../../Tools/index.ts';
 import type {PersistenceTracker, UsageLogStore} from '../Database/index.ts';
 import type {KnowledgeStore} from '../Knowledge/knowledgeStore.ts';
+import type {ProjectBlueprintStore} from '../Memory/index.ts';
 import type {ModelRouter} from '../ModelRouter/index.ts';
 import type {GatewayRuntime} from './gatewayRuntime.ts';
 import {executeCodingChatCompletion} from './codingExecutor.ts';
@@ -20,6 +21,7 @@ export interface OpenAiGatewayDeps {
   apiKeys: ApiKeyStore;
   modelRouter: ModelRouter;
   knowledge: KnowledgeStore;
+  projectMemory?: ProjectBlueprintStore;
   persistence?: PersistenceTracker;
   tools?: ToolRegistry;
   mcpSync?: McpSecretSyncer;
@@ -107,13 +109,14 @@ export function createGatewayExpressRouter(deps: OpenAiGatewayDeps): Router {
     const streamId = `chatcmpl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const sse = wantStream ? new OpenAiSseWriter(res, streamId, Math.floor(Date.now() / 1000)) : undefined;
     const taskId = req.header('x-coding-task-id') || req.header('x-session-id') || undefined;
+    const projectId = req.header('x-project-id') || undefined;
     const heartbeat = sse
       ? setInterval(() => sse.writeHeartbeat(), 12_000)
       : undefined;
     heartbeat?.unref?.();
 
     try {
-      const json = await executeCodingChatCompletion({deps, key, request: body, sse, taskId});
+      const json = await executeCodingChatCompletion({deps, key, request: body, sse, taskId, projectId});
       if (json) res.json(json);
     } catch (error) {
       const status = error instanceof UpstreamGatewayError ? error.status : 502;

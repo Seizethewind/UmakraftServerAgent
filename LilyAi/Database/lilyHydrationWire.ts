@@ -18,6 +18,13 @@ import {deleteConversationSummariesFromNeon, deleteSummaryFromNeon, loadSummarie
 import {deleteUnverifiedDocFromNeon, loadUnverifiedDocsFromNeon, upsertUnverifiedDocToNeon} from './neonUnverifiedDocsRepo.ts';
 import {insertModelUsageToNeon, loadModelUsageFromNeon} from './neonUsageRepo.ts';
 import {deleteApiKeyFromNeon, incrementApiKeyUsageInNeon, loadApiKeysFromNeon, upsertApiKeyToNeon} from './neonApiKeysRepo.ts';
+import {
+  deleteBlueprintFromNeon,
+  deleteProjectMemoryFromNeon,
+  loadProjectStateFromNeon,
+  upsertBlueprintToNeon,
+  upsertProjectMemoryToNeon,
+} from './neonProjectMemoryRepo.ts';
 import type {PersistenceTracker} from './persistenceGateway.ts';
 import type {LilyCoreStores} from './snapshotReaders.ts';
 
@@ -83,6 +90,16 @@ export function buildStorePersistenceHooks(tracker: PersistenceTracker) {
     },
     onGatewayResilienceUpdate: (cfg: unknown) =>
       tracker.runAsync(() => upsertSystemSettingToNeon(db(), 'gateway_resilience_config', cfg)),
+    projectMemory: {
+      onUpsertBlueprint: (bp: Parameters<typeof upsertBlueprintToNeon>[1]) =>
+        tracker.runAsync(() => upsertBlueprintToNeon(db(), bp)),
+      onDeleteBlueprint: (pid: string) =>
+        tracker.runAsync(() => deleteBlueprintFromNeon(db(), pid)),
+      onUpsertEntry: (e: Parameters<typeof upsertProjectMemoryToNeon>[1]) =>
+        tracker.runAsync(() => upsertProjectMemoryToNeon(db(), e)),
+      onDeleteEntry: (id: string) =>
+        tracker.runAsync(() => deleteProjectMemoryFromNeon(db(), id)),
+    },
   };
 }
 
@@ -93,7 +110,7 @@ export async function hydrateLilyFromNeon(
   const bundle = await tracker.connect();
   if (!bundle) return false;
 
-  const [mem, know, rest, usageRows, rosterRows, summaryRows, unverifiedRows, apiKeyRows] =
+  const [mem, know, rest, usageRows, rosterRows, summaryRows, unverifiedRows, apiKeyRows, projectState] =
     await Promise.all([
       loadMemoryFromNeon(bundle.db, 250),
       loadKnowledgeFromNeon(bundle.db),
@@ -103,6 +120,7 @@ export async function hydrateLilyFromNeon(
       loadSummariesFromNeon(bundle.db),
       loadUnverifiedDocsFromNeon(bundle.db),
       loadApiKeysFromNeon(bundle.db),
+      loadProjectStateFromNeon(bundle.db),
     ]);
 
   if (mem.turns.length > 0 || mem.facts.length > 0) {
@@ -154,6 +172,9 @@ export async function hydrateLilyFromNeon(
   }
   if (apiKeyRows.length > 0) stores.apiKeys?.hydrate(apiKeyRows);
   if (rest.gatewayResilience) stores.resilience?.hydrate(rest.gatewayResilience);
+  if (projectState.blueprints.length > 0 || projectState.entries.length > 0) {
+    stores.projectMemory?.hydrate(projectState);
+  }
   return true;
 }
 

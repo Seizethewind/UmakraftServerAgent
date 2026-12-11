@@ -38,6 +38,8 @@ const STORE_METRICS: ReadonlyArray<{
   {key: 'mcpServers', label: 'MCP'},
   {key: 'memberRoster', label: 'Roster'},
   {key: 'unverifiedDocs', label: 'Unverified'},
+  {key: 'projectBlueprints', label: 'Blueprints'},
+  {key: 'projectMemoryEntries', label: 'Project Mem'},
 ];
 
 export function NeonDbPanel({

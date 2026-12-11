@@ -1,11 +1,14 @@
 import {createConfinedJsonStore, type ConfinedJsonStore} from './jsonPersistence.ts';
 import type {MemoryStore, MemoryTurn} from './memoryStore.ts';
+import {normalizeMemoryCategory, type MemoryCategory} from './memoryTypes.ts';
 import type {ModelRouter} from '../ModelRouter/index.ts';
 
 export interface RollingMemorySummary {
   summaryKey: string;
   conversationId: string;
   senderId: string;
+  category?: MemoryCategory;
+  projectId?: string;
   summaryText: string;
   summarizedTurnCount: number;
   lastTurnTimestamp: string;
@@ -172,14 +175,16 @@ export async function summarizeOverflowTurns(params: {
     }
   }
 
-  const lastTs = unseenTurns[unseenTurns.length - 1]!.timestamp;
+  const lastTurn = unseenTurns[unseenTurns.length - 1]!;
   return summaries.upsertSummary({
     summaryKey: buildSummaryKey(conversationId, senderId),
     conversationId,
     senderId,
+    category: normalizeMemoryCategory(lastTurn.channel),
+    projectId: existing?.projectId ?? 'default',
     summaryText,
     summarizedTurnCount: (existing?.summarizedTurnCount ?? 0) + unseenTurns.length,
-    lastTurnTimestamp: lastTs,
+    lastTurnTimestamp: lastTurn.timestamp,
     updatedAt: new Date().toISOString(),
   });
 }

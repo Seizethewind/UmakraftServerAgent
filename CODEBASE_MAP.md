@@ -93,7 +93,11 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `Frontend/components/CompanionTraitsTab.tsx`: Live personality name, tone, trait tags, and behavior rules editor form.
 - `Frontend/components/TurnMessageItem.tsx`: Clean directional user and assistant WebChat message bubbles with optional speak-aloud action.
 - `Frontend/components/DialogueInspector.tsx`: Live Dialogue State, six-point turn evaluation, and active model provider panel.
-- `Frontend/components/HybridSearchPanel.tsx`: Live router embedding model probe (`Test Embedding`) and interactive semantic (`pgvector`) + full-text (`tsvector`) recall search tester.
+- `Frontend/components/HybridSearchPanel.tsx`: Live router embedding model probe (`Test Embedding`) and interactive semantic (`pgvector`) + full-text (`tsvector`) recall search tester across Knowledge, Memory Facts, and Project Memory.
+- `Frontend/components/MemoryBlueprintView.tsx`: Dedicated Memory & Blueprint workspace with workspace selector, category filter tabs (`All`, `Telegram`, `Discord`, `Coding Agent`, `Project`), and tab switch to the Project Blueprint editor.
+- `Frontend/components/UnifiedMemoryListPanel.tsx`: Categorized unified memory viewer listing Project & Coding Agent logs, categorized facts, and channel rolling summaries.
+- `Frontend/components/UnifiedMemoryComposer.tsx`: Inline composer for logging Project Notes or categorized facts directly from the Memory & Blueprint page.
+- `Frontend/components/BlueprintEditorPanel.tsx`: Per-workspace canonical Project Blueprint form with pending proposal approval/dismissal controls.
 - `Frontend/hooks/useSystemProbe.ts`: Client hook fetching `/api/health`, `/api/env/probe`, `/api/lilyai/persistence/status`, Telegram polling, Discord Gateway, and MCP sync actions.
 - `Frontend/hooks/useLiveMonitor.ts`: Client hook polling `/api/lilyai/monitor/live` every 2 seconds while Live Monitor is active.
 - `Frontend/hooks/useMemberRoster.ts`: Client hook fetching `/api/lilyai/roster`, filtering, saving, deleting, and triggering roster syncs.
@@ -103,6 +107,7 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `Frontend/hooks/useRouterResilience.ts`: Client hook managing `/api/lilyai/gateway/resilience` fallback chain ordering, threshold saving, and circuit health reset.
 - `Frontend/hooks/useMcpConnections.ts`: Client hook managing `/api/mcp/servers` CRUD, Ping, Discover, and removal.
 - `Frontend/hooks/useCodingAgent.ts`: Client hook managing `/api/lilyai/coding-agent/*` workspace inspection, live SSE task streams, and checkpoint rollback.
+- `Frontend/hooks/useUnifiedMemory.ts`: Client hook managing `/api/lilyai/memory/unified` filtering and `/api/lilyai/projects/*` Blueprint and Project Memory mutations.
 - `Frontend/hooks/useCompanionVoice.ts`: Browser Web Speech TTS and SpeechRecognition STT hook for `ConversationConsole`.
 - `Frontend/hooks/companionVoiceUtils.ts`: Voice storage keys, voice list deduplication, and speech markup cleaner.
 - `Frontend/hooks/useCompanionDrawer.ts`: Client hook managing companion rolling summary, facts CRUD, and live personality trait updates.
@@ -111,6 +116,7 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `Frontend/hooks/useConversationSession.ts`: Client state hook hydrating recent 50 WebChat turns, deriving latest emotion, and managing roles and resets.
 - `Frontend/hooks/usePersistenceConsole.ts`: Client state hook polling `/api/lilyai/persistence/*` status, live embedding probe, hybrid search, and snapshot downloads.
 - `Frontend/types/system.ts`: Shared TypeScript contracts for app views, environment probes, health snapshots, and configured system tiles.
+- `Frontend/types/memory.ts`: Shared frontend TypeScript contracts for categorized Memory, Project Blueprints, proposals, and workspace options.
 - `Frontend/types/mcp.ts`: Shared TypeScript contracts for UI MCP Connections forms, masked auth, and server capabilities.
 - `Frontend/types/codingAgent.ts`: Shared TypeScript contracts for Coding Agent workspaces, step events, and run results.
 - `Frontend/types/roster.ts`: Shared frontend TypeScript contracts for Member Roster entries, stats, and sync reports.
@@ -138,12 +144,15 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `LilyAi/Conversation/feedbackEvaluator.ts`: `evaluateConversationTurn()` running six-point conversational quality checks.
 - `LilyAi/Conversation/conversationEngine.ts`: `createConversationEngine()` standalone dialogue management coordinator.
 - `LilyAi/Conversation/index.ts`: Public barrel exports for `LilyAi/Conversation`.
-- `LilyAi/Database/schema.ts`: Drizzle ORM PostgreSQL schema with `pgvector(1536)` columns across all persisted LilyAi and MCP tables.
+- `LilyAi/Database/schema.ts`: Drizzle ORM PostgreSQL schema with `pgvector(1536)` columns and category/project metadata across persisted LilyAi and MCP tables.
+- `LilyAi/Database/projectSchema.ts`: Drizzle ORM schema for `project_blueprints` and `project_memory_entries` (`pgvector(1536)`).
 - `LilyAi/Database/neonClient.ts`: `@neondatabase/serverless` HTTP client and idempotent schema/`pgvector`/GIN index bootstrapper.
 - `LilyAi/Database/secretCipher.ts`: AES-256-GCM encryption/decryption helper for MCP server auth payloads at rest.
 - `LilyAi/Database/embeddingService.ts`: OpenAI-compatible router `/embeddings` provider and live `probeEmbeddingStatus()` diagnostic (with optional Gemini fallback) feeding semantic vector recall.
 - `LilyAi/Database/vectorMath.ts`: 1536-dimension vector fitting, L2 normalization, and pgvector literal serialization helpers.
-- `LilyAi/Database/neonMemoryRepo.ts`: Neon repository for unbounded `memory_turns`, `memory_facts`, and hybrid fact search.
+- `LilyAi/Database/neonMemoryRepo.ts`: Neon repository for unbounded `memory_turns` and categorized `memory_facts`.
+- `LilyAi/Database/neonMemorySearch.ts`: Hybrid `pgvector` + `tsvector` fact search filtered by category, workspace `projectId`, and operator/sender visibility.
+- `LilyAi/Database/neonProjectMemoryRepo.ts`: Neon repository and DDL for `project_blueprints`, `project_memory_entries`, and hybrid project memory search.
 - `LilyAi/Database/neonKnowledgeRepo.ts`: Neon repository for `knowledge_entries` and hybrid `pgvector` + `tsvector` RAG search.
 - `LilyAi/Database/neonLearningRepo.ts`: Neon repository for preferences, feedback, and unbounded conversation evaluations.
 - `LilyAi/Database/neonConfigRepos.ts`: Neon repositories for dialogue states, tasks, personality profiles, system settings, and encrypted MCP servers.
@@ -186,6 +195,7 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `LilyAi/CodingAgent/types.ts`: Contracts for autonomous coding workspaces, inspections, step stream events, and results.
 - `LilyAi/CodingAgent/payloadHelpers.ts`: MCP output extraction, checkpoint/branch parsers, and schema property pickers.
 - `LilyAi/CodingAgent/sandboxGuard.ts`: Deterministic pre-edit auto-checkpoint, `agent/*` Git branch isolation, main-branch commit blocker, rollback, and handoff helper.
+- `LilyAi/CodingAgent/projectMemorySync.ts`: Injects per-workspace Project Blueprint + Coding Agent memory into Coding Agent prompts and auto-logs runs with proposal queuing.
 - `LilyAi/CodingAgent/agentLoop.ts`: Autonomous coding agent multi-round tool loop backed by `dispatchWithRouterFailover` and error self-healing.
 - `LilyAi/CodingAgent/index.ts`: Public barrel exports for `LilyAi/CodingAgent`.
 - `LilyAi/httpCodingAgentRoutes.ts`: Express routes under `/api/lilyai/coding-agent/*` for workspace listing, inspect, streaming run, and rollback.
@@ -199,8 +209,11 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `LilyAi/Knowledge/knowledgeStore.ts`: `createKnowledgeStore()` document notes store with keyword search, Neon hooks, and JSON fallback.
 - `LilyAi/Learning/learningStore.ts`: `createLearningStore()` user preferences, feedback log, and conversation evaluations with optional JSON persistence.
 - `LilyAi/Memory/jsonPersistence.ts`: Path-confined JSON persistence helper shared across Memory, Task, Personality, Knowledge, Learning, and Conversation.
-- `LilyAi/Memory/memoryStore.ts`: `createMemoryStore()` managing conversation turns and named facts.
+- `LilyAi/Memory/memoryTypes.ts`: Categorized memory (`telegram`, `discord`, `coding_agent`, `webchat`, `project`), visibility scopes, `ProjectBlueprint` contracts, and secret scrubbing.
+- `LilyAi/Memory/projectBlueprintStore.ts`: `createProjectBlueprintStore()` persisting per-workspace Project Blueprints, confirmation-gated proposals, and Project Memory entries.
+- `LilyAi/Memory/memoryStore.ts`: `createMemoryStore()` managing conversation turns and categorized, sender-isolated facts.
 - `LilyAi/Memory/rollingSummary.ts`: `createRollingSummaryStore()` and `summarizeOverflowTurns()` condensing turns older than the latest 6 verbatim turns via active LLM or deterministic fallback.
+- `LilyAi/Memory/index.ts`: Public barrel exports for `LilyAi/Memory`.
 - `LilyAi/ModelRouter/toolTypes.ts`: Contracts for LLM tool schemas, tool calls, and tool-loop messages.
 - `LilyAi/ModelRouter/modelRouter.ts`: `createModelRouter()` pluggable provider slot defaulting to `deterministic`.
 - `LilyAi/ModelRouter/openAiProvider.ts`: `createOpenAiCompatibleProvider()` server-side OpenAI-compatible HTTP provider with multi-turn and function-calling tool support.
@@ -223,6 +236,7 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `LilyAi/capabilityWiring.ts`: System capability handlers (`tool`, `mcp`, `discord`, `telegram`) and Behavior write/confirm hooks.
 - `LilyAi/httpStateRoutes.ts`: Express routes for `/memory`, `/tasks`, and `/personality`.
 - `LilyAi/httpSummaryRoutes.ts`: Express routes for `/memory/summary` (`GET`, `POST`, `DELETE`) managing rolling conversation memory summaries.
+- `LilyAi/httpProjectMemoryRoutes.ts`: Express routes for `/memory/unified`, `/projects/blueprints`, `/projects/blueprints/:projectId/proposal`, and `/projects/memory`.
 - `LilyAi/httpAssistantRoutes.ts`: Express routes for `/profiles`, `/personality/profile`, `/knowledge` (`GET`, `POST`, `PATCH`, `DELETE` synced to Neon), `/learning`, `/models`, `/behavior`, and `/confirm`.
 - `LilyAi/httpConversationRoutes.ts`: Express routes for `/conversation`, `/conversation/policy`, `/conversation/state/:conversationId`, and `/models/active`.
 - `LilyAi/httpPersistenceRoutes.ts`: Express routes for `/monitor/live`, `/persistence/status`, `/persistence/probe-embedding`, `/persistence/search`, `/persistence/turns`, `/persistence/evaluations`, and `/persistence/snapshot`.
@@ -230,6 +244,7 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `LilyAi/httpDocsRoutes.ts`: Express routes for `/docs/upload`, `/docs/unverified` (`?view=queue` summary & `:id` detail), `/rewrite`, and atomic `/verify` (`409` rewriting guards).
 - `LilyAi/httpRouter.ts`: `createLilyAiExpressRouter()` exposing `/api/lilyai/*` endpoints.
 - `LilyAi/mcpToolRoutes.ts`: Registers `/search`, `/research`, `/ask`, `/uma`, `/tool`, `/mcp-sync` routes and read/write MCP tool role gating.
+- `LilyAi/projectToolWiring.ts`: Registers role-gated read tools (`project_blueprint_read`, `project_memory_recall`, `coding_history_read`, `memory_search_unified`) for owners, operators, and `/v1` read keys.
 - `LilyAi/agentToolWiring.ts`: Registers schema-typed memory, knowledge, task, Discord, Telegram, and MCP listing tools and prepares role-filtered LLM tool declarations.
 - `LilyAi/orchestrator.ts`: `createLilyAiSystem()` wiring all LilyAi subsystems, Neon persistence, auto MCP sync, and `Discord`, `Telegram`, `Tools`, and `Mcp`.
 - `LilyAi/index.ts`: Public barrel exports for `LilyAi`.
@@ -275,6 +290,7 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `Tests/codingGateway.test.ts`: Unit and HTTP integration tests for API key hashing, `/v1/models`, `/v1/chat/completions` caller prompt preservation, Knowledge injection, scoped MCP/client tool routing, SSE streaming, `502` error propagation, and revocation.
 - `Tests/gatewayResilience.test.ts`: Unit and HTTP integration tests for v2 router-only failover, mid-stream SSE checkpoint continuation, stall watchdog, context budget pruning, task repo maps, JSON repair, duplicate loop guards, and test/patch self-healing.
 - `Tests/codingAgentAndCloudflare.test.ts`: Unit and HTTP integration tests for Cloudflare `/v1/*` proxy routing, UI MCP connection secret masking, multi-server tool mirroring, auto-checkpoint + `agent/*` branch isolation, and Coding Agent self-healing/rollback.
+- `Tests/unifiedProjectMemory.test.ts`: Unit and HTTP integration tests for categorized memory (`telegram`, `discord`, `coding_agent`, `project`), Project Blueprints, confirmation proposals, role-gated read tools, and Coding Agent memory sync.
 
 ### `Telegram/` (Telegram Adapter, Full Bot API & Mobile Control)
 - `Telegram/types.ts`: Telegram configuration, update/outbound payload, and adapter contracts.

@@ -149,7 +149,9 @@ export function HybridSearchPanel({
                     <div className="font-medium text-slate-100">{hit.title}</div>
                     <div className="text-xs text-slate-400 line-clamp-2">{hit.snippet}</div>
                     <div className="mt-0.5 text-xs text-slate-500">
-                      {hit.source === 'knowledge' ? 'Knowledge' : 'Memory Fact'} ·{' '}
+                      {hit.source === 'project_memory' ? 'Project Memory' : hit.source === 'knowledge' ? 'Knowledge' : 'Memory Fact'}
+                      {hit.category ? ` · ${hit.category}` : ''}
+                      {hit.projectId ? ` · ${hit.projectId}` : ''} ·{' '}
                       <span className="font-mono tabular-nums">{hit.updatedAt.slice(0, 10)}</span>
                     </div>
                   </td>

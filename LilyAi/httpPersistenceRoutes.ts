@@ -6,7 +6,7 @@ import {
   type UsageLogStore,
 } from './Database/index.ts';
 import type {LearningStore} from './Learning/index.ts';
-import type {MemoryStore} from './Memory/index.ts';
+import {normalizeMemoryCategory, normalizeProjectId, type MemoryStore} from './Memory/index.ts';
 import type {ModelRouter} from './ModelRouter/index.ts';
 
 export interface LilyAiPersistenceRouteDeps {
@@ -95,6 +95,12 @@ export function mountLilyAiPersistenceRoutes(
   http.get('/persistence/search', async (req, res) => {
     const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     const limit = clampInt(req.query.limit, 10, 1, 30);
+    const cat = typeof req.query.category === 'string' && req.query.category.trim() && req.query.category !== 'all'
+      ? [normalizeMemoryCategory(req.query.category)]
+      : undefined;
+    const pid = typeof req.query.projectId === 'string' && req.query.projectId.trim() && req.query.projectId !== 'all'
+      ? normalizeProjectId(req.query.projectId)
+      : undefined;
     if (!query) {
       res.status(400).json({ok: false, error: 'Query parameter "q" is required.'});
       return;
@@ -104,6 +110,7 @@ export function mountLilyAiPersistenceRoutes(
         query,
         limit,
         localSnapshotReaders,
+        cat || pid ? {categories: cat, projectId: pid} : undefined,
       );
       res.json({ok: true, data: result});
     } catch (error) {
