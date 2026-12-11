@@ -49,6 +49,33 @@ export function createMessagesApi(client: DiscordRestClient) {
         {method: 'POST', body: payload},
       ),
 
+    sendMessageWithFiles: (
+      channelId: string,
+      payload: SendMessagePayload,
+      files: Array<{filename: string; mimeType: string; buffer: Buffer}>,
+    ) => {
+      const form = new FormData();
+      const attachmentsMeta = files.map((f, index) => ({
+        id: index,
+        filename: f.filename,
+      }));
+      form.append(
+        'payload_json',
+        JSON.stringify({...payload, attachments: attachmentsMeta}),
+      );
+      files.forEach((file, index) => {
+        form.append(
+          `files[${index}]`,
+          new Blob([new Uint8Array(file.buffer)], {type: file.mimeType}),
+          file.filename,
+        );
+      });
+      return client.request(
+        `/channels/${assertSnowflake(channelId, 'channelId')}/messages`,
+        {method: 'POST', formData: form},
+      );
+    },
+
     editMessage: (
       channelId: string,
       messageId: string,

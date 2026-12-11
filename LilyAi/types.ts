@@ -13,12 +13,40 @@ export interface NormalizedMessage {
   metadata?: Record<string, unknown>;
 }
 
+export type ImageAttachmentSource = 'emote' | 'generated' | 'url';
+
+export interface MessageAttachment {
+  id: string;
+  source: ImageAttachmentSource;
+  mimeType: string;
+  url: string;
+  alt: string;
+  caption?: string;
+  emotion?: string;
+  mediaId?: string;
+}
+
+export interface MessageEmbedField {
+  label: string;
+  value: string;
+  inline?: boolean;
+}
+
+export interface MessageEmbed {
+  title?: string;
+  description?: string;
+  fields?: MessageEmbedField[];
+  footer?: string;
+}
+
 export interface RouteResponse {
   ok: boolean;
   channel: ChannelName;
   conversationId: string;
   replyText: string;
   payload?: unknown;
+  attachments?: MessageAttachment[];
+  embed?: MessageEmbed;
   error?: string;
 }
 

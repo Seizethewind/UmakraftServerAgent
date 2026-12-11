@@ -7,7 +7,7 @@ import {
   type ProjectBlueprintStore,
   type RollingSummaryStore,
 } from './Memory/index.ts';
-import type {RoleManager, RoleProfile} from './Role/index.ts';
+import {isUnrestrictedRole, type RoleManager, type RoleProfile} from './Role/index.ts';
 
 export const OPERATOR_ONLY_READ_TOOLS = new Set<string>([
   'project_blueprint_read',
@@ -16,7 +16,7 @@ export const OPERATOR_ONLY_READ_TOOLS = new Set<string>([
 ]);
 
 export function canRoleReadProjectMemory(role: RoleProfile): boolean {
-  return role.id === 'owner' || role.id === 'operator' || Boolean(role.allowProjectMemoryRead);
+  return isUnrestrictedRole(role) || Boolean(role.allowProjectMemoryRead);
 }
 
 function registerSafe(tools: ToolRegistry, def: Parameters<ToolRegistry['register']>[0]): void {

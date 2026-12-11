@@ -67,7 +67,7 @@ export function createTelegramRestClient(
 
   async function executeCall<T>(
     methodName: string,
-    payload: Record<string, unknown> | undefined,
+    payload: Record<string, unknown> | FormData | undefined,
     attempt: number,
   ): Promise<T> {
     if (!METHOD_NAME_REGEX.test(methodName)) {
@@ -76,12 +76,13 @@ export function createTelegramRestClient(
 
     const token = getBotToken();
     const url = `${baseUrl}/bot${token}/${methodName}`;
+    const isMultipart = typeof FormData !== 'undefined' && payload instanceof FormData;
     let response: Response;
     try {
       response = await fetch(url, {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(payload ?? {}),
+        headers: isMultipart ? undefined : {'Content-Type': 'application/json'},
+        body: isMultipart ? payload : JSON.stringify(payload ?? {}),
       });
     } catch {
       throw new TelegramApiError(
@@ -126,6 +127,10 @@ export function createTelegramRestClient(
       methodName: string,
       payload?: Record<string, unknown>,
     ) => executeCall<T>(methodName, payload, 0),
+    callMultipart: <T = unknown>(
+      methodName: string,
+      formData: FormData,
+    ) => executeCall<T>(methodName, formData, 0),
     getWebhookSecret,
     getConfigStatus,
   };

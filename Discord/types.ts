@@ -1,4 +1,10 @@
-import type {NormalizedMessage, RouteResponse} from '../LilyAi/types.ts';
+import type {
+  LilyAiRouter,
+  MessageAttachment,
+  MessageEmbed,
+  NormalizedMessage,
+  RouteResponse,
+} from '../LilyAi/types.ts';
 
 export interface DiscordConfig {
   botTokenEnvVar: string;
@@ -20,7 +26,19 @@ export interface DiscordOutboundMessage {
   channelId: string;
   content: string;
   replyToMessageId: string;
+  attachments?: MessageAttachment[];
+  embed?: MessageEmbed;
 }
+
+export interface ResolvedMediaAsset {
+  buffer: Buffer;
+  mimeType: string;
+  filename: string;
+}
+
+export type ResolveDiscordMediaFn = (
+  attachment: MessageAttachment,
+) => Promise<ResolvedMediaAsset | null>;
 
 export interface DiscordAdapter {
   readonly config: DiscordConfig;

@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from 'react';
-import type {TaskRoleItem, TaskRoleStateResponse, ToolFocusGroup} from '../types/conversation.ts';
+import type {RolePermissionMode, TaskRoleItem, TaskRoleStateResponse, ToolFocusGroup} from '../types/conversation.ts';
 
 export interface RoleSimulationResult {
   profile: TaskRoleItem;
@@ -13,6 +13,7 @@ export interface RoleSimulationResult {
 
 export function useTaskRoles(onChanged?: () => void) {
   const [autoSwapEnabled, setAutoSwapEnabled] = useState(true);
+  const [permissionMode, setPermissionMode] = useState<RolePermissionMode>('auto');
   const [activeProfileId, setActiveProfileId] = useState('lily');
   const [roles, setRoles] = useState<TaskRoleItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -29,6 +30,7 @@ export function useTaskRoles(onChanged?: () => void) {
       const json = (await res.json()) as {ok: boolean; data?: TaskRoleStateResponse; error?: string};
       if (!res.ok || !json.ok || !json.data) throw new Error(json.error ?? `HTTP ${res.status}`);
       setAutoSwapEnabled(json.data.autoSwapEnabled);
+      if (json.data.permissionMode) setPermissionMode(json.data.permissionMode);
       setActiveProfileId(json.data.activeProfileId);
       setRoles(json.data.profiles);
     } catch (err) {
@@ -58,6 +60,26 @@ export function useTaskRoles(onChanged?: () => void) {
       onChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update auto-swap setting.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function togglePermissionMode(mode: RolePermissionMode) {
+    setSaving(true);
+    setError('');
+    try {
+      const res = await fetch('/api/lilyai/roles/permission', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({mode}),
+      });
+      const json = (await res.json()) as {ok: boolean; data?: {permissionMode: RolePermissionMode}; error?: string};
+      if (!res.ok || !json.ok || !json.data) throw new Error(json.error ?? `HTTP ${res.status}`);
+      setPermissionMode(json.data.permissionMode);
+      onChanged?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update permission mode.');
     } finally {
       setSaving(false);
     }
@@ -123,6 +145,7 @@ export function useTaskRoles(onChanged?: () => void) {
 
   return {
     autoSwapEnabled,
+    permissionMode,
     activeProfileId,
     roles,
     loading,
@@ -132,6 +155,7 @@ export function useTaskRoles(onChanged?: () => void) {
     simulating,
     loadRoles,
     toggleAutoSwap,
+    togglePermissionMode,
     saveRole,
     deleteRole,
     simulatePrompt,

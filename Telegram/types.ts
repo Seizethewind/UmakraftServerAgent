@@ -1,4 +1,10 @@
-import type {NormalizedMessage, RouteResponse} from '../LilyAi/types.ts';
+import type {
+  LilyAiRouter,
+  MessageAttachment,
+  MessageEmbed,
+  NormalizedMessage,
+  RouteResponse,
+} from '../LilyAi/types.ts';
 
 export interface TelegramConfig {
   botTokenEnvVar: string;
@@ -21,7 +27,19 @@ export interface TelegramOutboundMessage {
   chatId: string;
   text: string;
   replyToMessageId: number;
+  attachments?: MessageAttachment[];
+  embed?: MessageEmbed;
 }
+
+export interface ResolvedTelegramMediaAsset {
+  buffer: Buffer;
+  mimeType: string;
+  filename: string;
+}
+
+export type ResolveTelegramMediaFn = (
+  attachment: MessageAttachment,
+) => Promise<ResolvedTelegramMediaAsset | null>;
 
 export interface TelegramAdapter {
   readonly config: TelegramConfig;

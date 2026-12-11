@@ -121,7 +121,7 @@ export function createDiscordRestClient(
     if (options.authenticated !== false) {
       headers.Authorization = `Bot ${getBotToken()}`;
     }
-    if (options.body !== undefined) {
+    if (options.formData === undefined && options.body !== undefined) {
       headers['Content-Type'] = 'application/json';
     }
     if (options.reason) {
@@ -132,7 +132,12 @@ export function createDiscordRestClient(
     const response = await fetch(url, {
       method,
       headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body:
+        options.formData !== undefined
+          ? options.formData
+          : options.body !== undefined
+            ? JSON.stringify(options.body)
+            : undefined,
     });
 
     if (response.status === 429) {

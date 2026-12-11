@@ -117,6 +117,7 @@ export default function App() {
             <ConversationConsole
               profileId={session.profileId}
               autoSwapEnabled={session.autoSwapEnabled}
+              permissionMode={session.permissionMode}
               taskRoles={session.taskRoles}
               turns={session.turns}
               sending={session.sending}
@@ -125,6 +126,7 @@ export default function App() {
               latestPortraitUrl={session.latestPortraitUrl}
               avatarFrame={session.avatarFrame}
               onToggleAutoSwap={session.toggleAutoSwap}
+              onTogglePermissionMode={session.togglePermissionMode}
               onProfileChange={session.changeProfile}
               onSendMessage={session.sendMessage}
               onResetSession={session.resetSession}

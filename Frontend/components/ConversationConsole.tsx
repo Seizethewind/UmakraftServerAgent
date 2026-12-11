@@ -3,7 +3,7 @@ import {RotateCcw, SlidersHorizontal} from 'lucide-react';
 import {useCompanionDrawer} from '../hooks/useCompanionDrawer.ts';
 import {useCompanionVoice} from '../hooks/useCompanionVoice.ts';
 import type {AvatarFrame} from '../types/agentProfile.ts';
-import type {ChatTurnItem, ProfileId, TaskRoleItem} from '../types/conversation.ts';
+import type {ChatTurnItem, ProfileId, RolePermissionMode, TaskRoleItem} from '../types/conversation.ts';
 import {CompanionAvatar} from './CompanionAvatar.tsx';
 import {CompanionComposer} from './CompanionComposer.tsx';
 import {CompanionDrawer} from './CompanionDrawer.tsx';
@@ -14,6 +14,7 @@ import {WebChatRoleBar} from './WebChatRoleBar.tsx';
 interface ConversationConsoleProps {
   profileId: ProfileId;
   autoSwapEnabled: boolean;
+  permissionMode: RolePermissionMode;
   taskRoles: TaskRoleItem[];
   turns: ChatTurnItem[];
   sending: boolean;
@@ -22,6 +23,7 @@ interface ConversationConsoleProps {
   latestPortraitUrl?: string | null;
   avatarFrame?: AvatarFrame;
   onToggleAutoSwap: (enabled: boolean) => Promise<void> | void;
+  onTogglePermissionMode: (mode: RolePermissionMode) => Promise<void> | void;
   onProfileChange: (profile: ProfileId) => Promise<void> | void;
   onSendMessage: (text: string) => Promise<void>;
   onResetSession: () => Promise<void>;
@@ -29,20 +31,9 @@ interface ConversationConsoleProps {
 }
 
 export function ConversationConsole({
-  profileId,
-  autoSwapEnabled,
-  taskRoles,
-  turns,
-  sending,
-  errorText,
-  latestEmotion = 'neutral',
-  latestPortraitUrl = null,
-  avatarFrame = 'circle',
-  onToggleAutoSwap,
-  onProfileChange,
-  onSendMessage,
-  onResetSession,
-  onToggleAvatarFrame,
+  profileId, autoSwapEnabled, permissionMode, taskRoles, turns, sending, errorText,
+  latestEmotion = 'neutral', latestPortraitUrl = null, avatarFrame = 'circle',
+  onToggleAutoSwap, onTogglePermissionMode, onProfileChange, onSendMessage, onResetSession, onToggleAvatarFrame,
 }: ConversationConsoleProps) {
   const [draft, setDraft] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
@@ -128,10 +119,12 @@ export function ConversationConsole({
           <WebChatRoleBar
             profileId={profileId}
             autoSwapEnabled={autoSwapEnabled}
+            permissionMode={permissionMode}
             taskRoles={taskRoles}
             resolvedProfileId={resolvedProfileId}
             resolvedProfileName={latestTurn?.profileName ?? resolvedRole?.name}
             onToggleAutoSwap={handleToggleAuto}
+            onTogglePermissionMode={onTogglePermissionMode}
             onProfileChange={handleRoleSwitch}
           />
 

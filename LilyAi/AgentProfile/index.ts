@@ -61,3 +61,10 @@ export {
   type VoiceArchetype,
   type VoiceArchetypeSpec,
 } from './speakingVoice.ts';
+export {
+  createMediaAttachmentService,
+  validateSafeHttpsImageUrl,
+  type AttachImageInput,
+  type MediaAttachmentService,
+  type ResolvedMediaBuffer,
+} from './mediaAttachmentService.ts';

@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import type {AvatarFrame} from '../types/agentProfile.ts';
-import type {AgentProcessPayload, ChatTurnItem, ModelProviderItem, ProfileId, TaskRoleItem, TaskRoleStateResponse} from '../types/conversation.ts';
+import type {AgentProcessPayload, ChatTurnItem, ModelProviderItem, ProfileId, RolePermissionMode, TaskRoleItem, TaskRoleStateResponse} from '../types/conversation.ts';
 import {putAgentProfile} from './agentProfileApi.ts';
 
 const WEBCHAT_CHANNEL = 'http' as const;
@@ -10,6 +10,7 @@ interface PersistedTurnRow { userText: string; replyText: string; timestamp: str
 export function useConversationSession() {
   const [profileId, setProfileId] = useState<ProfileId>('lily');
   const [autoSwapEnabled, setAutoSwapEnabled] = useState(true);
+  const [permissionMode, setPermissionMode] = useState<RolePermissionMode>('auto');
   const [taskRoles, setTaskRoles] = useState<TaskRoleItem[]>([]);
   const [turns, setTurns] = useState<ChatTurnItem[]>([]);
   const [sending, setSending] = useState(false);
@@ -30,10 +31,11 @@ export function useConversationSession() {
       ]);
       if (statusRes.ok) {
         const s = (await statusRes.json()) as {
-          data?: {activeProfileId?: ProfileId; autoSwapEnabled?: boolean; modelProvider?: string; learning?: {positiveCount: number; negativeCount: number; totalEvaluations: number}};
+          data?: {activeProfileId?: ProfileId; autoSwapEnabled?: boolean; permissionMode?: RolePermissionMode; modelProvider?: string; learning?: {positiveCount: number; negativeCount: number; totalEvaluations: number}};
         };
         if (s.data?.activeProfileId) setProfileId(s.data.activeProfileId);
         if (typeof s.data?.autoSwapEnabled === 'boolean') setAutoSwapEnabled(s.data.autoSwapEnabled);
+        if (s.data?.permissionMode) setPermissionMode(s.data.permissionMode);
         if (s.data?.modelProvider) setActiveProviderId(s.data.modelProvider);
         if (s.data?.learning) setFeedbackStats(s.data.learning);
       }
@@ -45,6 +47,7 @@ export function useConversationSession() {
         const r = (await rolesRes.json()) as {data?: TaskRoleStateResponse};
         if (r.data) {
           setAutoSwapEnabled(r.data.autoSwapEnabled);
+          if (r.data.permissionMode) setPermissionMode(r.data.permissionMode);
           setProfileId(r.data.activeProfileId);
           setTaskRoles(r.data.profiles);
         }
@@ -97,6 +100,20 @@ export function useConversationSession() {
     }
   }
 
+  async function togglePermissionMode(mode: RolePermissionMode) {
+    setChatError('');
+    try {
+      const res = await fetch('/api/lilyai/roles/permission', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({mode}),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = (await res.json()) as {data?: {permissionMode: RolePermissionMode}};
+      setPermissionMode(json.data?.permissionMode ?? mode);
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : 'Unable to update permission mode.');
+    }
+  }
+
   async function changeProfile(nextProfile: ProfileId) {
     setChatError('');
     try {
@@ -130,6 +147,7 @@ export function useConversationSession() {
           autoSwapped: result.trace.autoSwapped, swapReason: result.trace.swapReason,
           modelProvider: result.trace.modelProvider, timestamp: new Date().toISOString(),
           conversation: result.trace.conversation, emoteUrl: result.trace.emoteUrl ?? null, emoteEmotion: result.trace.emoteEmotion,
+          attachments: result.response.attachments, embed: result.response.embed,
         },
       ]);
       if (result.trace.avatarUrl !== undefined) setBaseAvatarUrl(result.trace.avatarUrl);
@@ -158,8 +176,8 @@ export function useConversationSession() {
   const latestPortraitUrl = lastTurn?.emoteUrl ?? baseAvatarUrl;
 
   return {
-    profileId, autoSwapEnabled, taskRoles, turns, sending, chatError,
+    profileId, autoSwapEnabled, permissionMode, taskRoles, turns, sending, chatError,
     activeProviderId, providers, feedbackStats, latestEmotion, latestPortraitUrl, avatarFrame,
-    toggleAutoSwap, changeProfile, sendMessage, resetSession, refreshAssistantMeta, toggleAvatarFrame,
+    toggleAutoSwap, togglePermissionMode, changeProfile, sendMessage, resetSession, refreshAssistantMeta, toggleAvatarFrame,
   };
 }

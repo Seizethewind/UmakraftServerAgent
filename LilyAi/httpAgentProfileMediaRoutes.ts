@@ -9,6 +9,7 @@ import {
   parseAndValidateImageUpload,
   type AgentProfileStore,
   type EmoteCategory,
+  type MediaAttachmentService,
 } from './AgentProfile/index.ts';
 import {getBodyObject} from './httpStateRoutes.ts';
 
@@ -37,6 +38,7 @@ export function handleAgentMediaUploadError(res: Response, err: unknown): void {
 export function mountAgentProfileEmoteMediaRoutes(
   http: Router,
   agentProfile: AgentProfileStore,
+  mediaService?: MediaAttachmentService,
 ): void {
   http.get('/agent-profile/emotes', (req: Request, res: Response) => {
     applyPublicReadCors(res);
@@ -111,7 +113,7 @@ export function mountAgentProfileEmoteMediaRoutes(
 
   http.get('/agent-profile/media/:id', (req, res) => {
     applyPublicReadCors(res);
-    const record = agentProfile.getMedia(req.params.id);
+    const record = agentProfile.getMedia(req.params.id) ?? mediaService?.getMedia(req.params.id);
     if (!record) {
       res.status(404).json({ok: false, error: 'Media not found.'});
       return;

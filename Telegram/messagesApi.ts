@@ -115,6 +115,34 @@ export function createTelegramMessagesApi(client: TelegramRestClient) {
         reply_markup: payload.reply_markup,
       }),
 
+    sendAnimation: (chatId: string | number, payload: SendTelegramMediaPayload) =>
+      client.call('sendAnimation', {
+        chat_id: assertChatId(chatId),
+        animation: assertSafeHttpsUrl(payload.url, 'animationUrl'),
+        caption: payload.caption,
+        parse_mode: payload.parse_mode,
+        reply_to_message_id: payload.reply_to_message_id,
+        reply_markup: payload.reply_markup,
+      }),
+
+    sendMediaBuffer: (
+      chatId: string | number,
+      kind: 'photo' | 'animation' | 'document',
+      file: {buffer: Buffer; mimeType: string; filename: string},
+      options?: {caption?: string; parse_mode?: 'MarkdownV2' | 'HTML' | 'Markdown'; reply_to_message_id?: number},
+    ) => {
+      const method = kind === 'animation' ? 'sendAnimation' : kind === 'document' ? 'sendDocument' : 'sendPhoto';
+      const form = new FormData();
+      form.append('chat_id', String(assertChatId(chatId)));
+      form.append(kind, new Blob([new Uint8Array(file.buffer)], {type: file.mimeType}), file.filename);
+      if (options?.caption) form.append('caption', options.caption);
+      if (options?.parse_mode) form.append('parse_mode', options.parse_mode);
+      if (options?.reply_to_message_id !== undefined) {
+        form.append('reply_to_message_id', String(options.reply_to_message_id));
+      }
+      return client.callMultipart(method, form);
+    },
+
     sendDocument: (
       chatId: string | number,
       payload: SendTelegramMediaPayload,

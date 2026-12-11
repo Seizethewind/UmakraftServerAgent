@@ -161,6 +161,12 @@ export async function loadAllStateFromNeon(db: LilyNeonDb) {
       typeof settingsMap.get('role_auto_swap_enabled') === 'boolean'
         ? (settingsMap.get('role_auto_swap_enabled') as boolean)
         : undefined,
+    rolePermissionMode:
+      settingsMap.get('role_permission_mode') === 'strict'
+        ? ('strict' as const)
+        : settingsMap.get('role_permission_mode') === 'auto'
+          ? ('auto' as const)
+          : undefined,
     taskRoleMeta: settingsMap.get('task_role_meta') as
       | Record<string, {isBuiltIn?: boolean; enabled?: boolean; toolGroups?: PersonalityProfile['toolGroups']; triggerKeywords?: string[]}>
       | undefined,

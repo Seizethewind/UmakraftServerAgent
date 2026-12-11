@@ -48,5 +48,9 @@ export function buildAgentIdentityLines(ctx: TurnContext, emotion: EmotionSignal
     );
   }
 
+  lines.push(
+    'Messenger delivery: format structured summaries cleanly with clear headings/bullets while keeping your warm Lily voice; attach EmotePool reactions or visuals with lily_attach_image when expressive or helpful.',
+  );
+
   return lines.filter(Boolean);
 }

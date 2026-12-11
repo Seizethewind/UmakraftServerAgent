@@ -6,11 +6,13 @@ import {
   type PersonalityTone,
   type ToolFocusGroup,
 } from './Personality/index.ts';
+import type {RoleManager} from './Role/index.ts';
 import type {TopicClassifier} from './Topic/index.ts';
 
 export interface LilyAiRoleRoutesDeps {
   personality: PersonalityManager;
   topics: TopicClassifier;
+  roles?: RoleManager;
 }
 
 const VALID_TONES = new Set<PersonalityTone>(['concise', 'warm', 'technical', 'playful']);
@@ -21,17 +23,30 @@ function parseStringArray(raw: unknown): string[] | undefined {
 }
 
 export function mountLilyAiRoleRoutes(http: Router, deps: LilyAiRoleRoutesDeps): void {
-  const {personality, topics} = deps;
+  const {personality, topics, roles} = deps;
 
   http.get('/roles/task', (_req, res) => {
     res.json({
       ok: true,
       data: {
         autoSwapEnabled: personality.isAutoSwapEnabled(),
+        permissionMode: roles?.getPermissionMode() ?? 'auto',
         activeProfileId: personality.getActiveProfileId(),
         profiles: personality.listProfiles(),
       },
     });
+  });
+
+  http.post('/roles/permission', (req, res) => {
+    const body = getBodyObject(req, res);
+    if (!body) return;
+    const mode = body.mode === 'strict' ? 'strict' : body.mode === 'auto' ? 'auto' : null;
+    if (!mode) {
+      res.status(400).json({ok: false, error: 'Field "mode" must be "auto" or "strict".'});
+      return;
+    }
+    const permissionMode = roles ? roles.setPermissionMode(mode) : mode;
+    res.json({ok: true, data: {permissionMode}});
   });
 
   http.post('/roles/task/auto', (req, res) => {

@@ -11,6 +11,7 @@ import {
   type AgentProfileStore,
   type AvatarFrame,
   type AvatarMode,
+  type MediaAttachmentService,
 } from './AgentProfile/index.ts';
 import type {PersonalityManager, PersonalityTone} from './Personality/index.ts';
 import {mountAgentProfileGenRoutes} from './httpAgentProfileGenRoutes.ts';
@@ -61,9 +62,9 @@ function syncProfileToLilyPersonality(
 
 export function mountLilyAiAgentProfileRoutes(
   http: Router,
-  deps: {agentProfile?: AgentProfileStore; personality?: PersonalityManager},
+  deps: {agentProfile?: AgentProfileStore; personality?: PersonalityManager; mediaService?: MediaAttachmentService},
 ): void {
-  const {agentProfile, personality} = deps;
+  const {agentProfile, personality, mediaService} = deps;
   if (!agentProfile) return;
 
   for (const readPath of ['/agent-profile', '/agent-profile/emotes', '/agent-profile/emotes/pick', '/agent-profile/media/:id']) {
@@ -145,5 +146,5 @@ export function mountLilyAiAgentProfileRoutes(
   });
 
   mountAgentProfileGenRoutes(http, agentProfile);
-  mountAgentProfileEmoteMediaRoutes(http, agentProfile);
+  mountAgentProfileEmoteMediaRoutes(http, agentProfile, mediaService);
 }

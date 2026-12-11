@@ -49,6 +49,9 @@ export function buildStorePersistenceHooks(tracker: PersistenceTracker) {
       onAutoSwapChange: (enabled: boolean) => tracker.runAsync(() => upsertSystemSettingToNeon(db(), 'role_auto_swap_enabled', enabled)),
       onTaskRoleMetaChange: (meta: unknown) => tracker.runAsync(() => upsertSystemSettingToNeon(db(), 'task_role_meta', meta)),
     },
+    roles: {
+      onPermissionModeChange: (mode: 'auto' | 'strict') => tracker.runAsync(() => upsertSystemSettingToNeon(db(), 'role_permission_mode', mode)),
+    },
     dialogue: {
       onUpsert: (s: Parameters<typeof upsertDialogueStateToNeon>[1]) => tracker.runAsync(() => upsertDialogueStateToNeon(db(), s)),
       onClear: (cid: string) => tracker.runAsync(() => deleteDialogueStateFromNeon(db(), cid)),
@@ -142,6 +145,9 @@ export async function hydrateLilyFromNeon(
     }
     await upsertSystemSettingToNeon(bundle.db, 'active_profile_id', stores.personality.getActiveProfileId());
     await upsertSystemSettingToNeon(bundle.db, 'task_role_meta', stores.personality.exportTaskRoleMeta());
+  }
+  if (rest.rolePermissionMode) {
+    stores.roles?.hydratePermissionMode(rest.rolePermissionMode);
   }
   stores.conversation.hydrate({
     states: rest.dialogueStates.length > 0 ? rest.dialogueStates : undefined,

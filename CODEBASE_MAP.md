@@ -91,11 +91,11 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `Frontend/components/CompanionDrawer.tsx`: Tabbed `Memory & Traits` drawer managing rolling summaries, `CompanionFactsTab`, and `CompanionTraitsTab`.
 - `Frontend/components/CompanionFactsTab.tsx`: Memory facts search, inline creation/editing, and deletion panel inside `CompanionDrawer`.
 - `Frontend/components/CompanionTraitsTab.tsx`: Live personality name, tone, trait tags, and behavior rules editor form.
-- `Frontend/components/WebChatRoleBar.tsx`: WebChat header role bar providing the `Auto` task-swap toggle, specialist/custom role buttons, and live role status indicator.
-- `Frontend/components/RolesView.tsx`: Dedicated Task Roles configuration view listing built-in (`LilyAi`, `Coder`, `Researcher`, `Operator`) and custom task roles with global auto-swap controls.
+- `Frontend/components/WebChatRoleBar.tsx`: WebChat header role bar providing `Auto` task-swap toggle, `Auto`/`Strict` permission toggle, specialist/custom role buttons, and live role status indicator.
+- `Frontend/components/RolesView.tsx`: Dedicated Task Roles configuration view listing built-in (`LilyAi`, `Coder`, `Researcher`, `Operator`) and custom task roles with global `Auto`/`Strict` permission and auto-swap controls.
 - `Frontend/components/TaskRoleEditor.tsx`: Create/edit form for task role metadata, tone, trigger keywords, prioritized tool groups, and behavior rules.
 - `Frontend/components/TaskRoleSimulator.tsx`: Interactive prompt routing simulator previewing resolved role, matched signals, and prioritized tool groups.
-- `Frontend/components/TurnMessageItem.tsx`: Clean directional user and assistant WebChat message bubbles with unboxed role/auto-swap metadata and optional speak-aloud action.
+- `Frontend/components/TurnMessageItem.tsx`: Clean directional user and assistant WebChat message bubbles with systemized embed cards, inline image attachments, unboxed role/auto-swap metadata, and optional speak-aloud action.
 - `Frontend/components/DialogueInspector.tsx`: Live Dialogue State, six-point turn evaluation, and active model provider panel.
 - `Frontend/components/HybridSearchPanel.tsx`: Live router embedding model probe (`Test Embedding`) and interactive semantic (`pgvector`) + full-text (`tsvector`) recall search tester across Knowledge, Memory Facts, and Project Memory.
 - `Frontend/components/MemoryBlueprintView.tsx`: Dedicated Memory & Blueprint workspace with workspace selector, category filter tabs (`All`, `Telegram`, `Discord`, `Coding Agent`, `Project`), and tab switch to the Project Blueprint editor.
@@ -158,6 +158,7 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `LilyAi/AgentProfile/profileDefaults.ts`: Default LilyAi profile, Visual Appearance Lock, 10 emotion expression cues, bundled Lily anchor loader, and `EmoteCapError`.
 - `LilyAi/AgentProfile/imageValidation.ts`: Magic-byte binary image validator supporting PNG, JPEG, animated GIF, and WebP up to `2 MB` while rejecting SVG/malformed payloads.
 - `LilyAi/AgentProfile/openAiImageAdapter.ts`: OpenAI-compatible image adapter routing anchor binary + Visual Appearance Lock through `LLM_BASE_URL` (`/images/edits` with `/images/generations` fallback).
+- `LilyAi/AgentProfile/mediaAttachmentService.ts`: Multi-source turn attachment resolver (`EmotePool`, AI-generated ephemeral cache, and SSRF-guarded HTTPS URLs) plus binary buffer streaming for adapters.
 - `LilyAi/AgentProfile/agentProfileStore.ts`: `createAgentProfileStore()` persisting base identity, speaking voice, anchor mode, frame style, rules, and capped Emote Pool with random selection.
 - `LilyAi/AgentProfile/index.ts`: Public barrel exports for `LilyAi/AgentProfile`.
 - `LilyAi/Behavior/behaviorEngine.ts`: `createBehaviorEngine()` missing-parameter prompts and 5-minute scoped write confirmations.
@@ -252,8 +253,8 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `LilyAi/Personality/personalityStore.ts`: `createPersonalityManager()` persisting active profile, `autoSwapEnabled`, and custom task roles.
 - `LilyAi/Personality/taskRoleResolver.ts`: `resolveTaskRoleForTurn()` per-message role router, casual chat auto-revert, and `filterAndOrderToolsByGroups()` tool focus sorter.
 - `LilyAi/Prompts/promptTemplates.ts`: Deterministic greeting, help, fallback, and system snapshot templates.
-- `LilyAi/Response/responseComposer.ts`: `composeResponse()` shaping replies by active profile, learned preferences, and channel limits.
-- `LilyAi/Role/roleStore.ts`: `createRoleManager()` resolving sender roles and gating capability access.
+- `LilyAi/Response/responseComposer.ts`: `composeResponse()` building systemized personalized replies with profile tone, structured embeds, inline attachments, and channel limits.
+- `LilyAi/Role/roleStore.ts`: `createRoleManager()` resolving caller roles with default `auto` unrestricted permission mode and toggleable `strict` gating.
 - `LilyAi/Roster/types.ts`: Contracts for Member Roster entries, link sources, and 24-hour sync reports.
 - `LilyAi/Roster/rosterStore.ts`: Persistent Member Roster store anchoring immutable `discordUserId` and unique `trainerId` with JSON fallback.
 - `LilyAi/Roster/mcpTrainerLookup.ts`: Umamusume MCP `uma_trainer_profile` IGN resolver and `memberlist` text formatter.
@@ -274,26 +275,27 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `LilyAi/httpPersistenceRoutes.ts`: Express routes for `/monitor/live`, `/persistence/status`, `/persistence/probe-embedding`, `/persistence/search`, `/persistence/turns`, `/persistence/evaluations`, and `/persistence/snapshot`.
 - `LilyAi/httpRosterRoutes.ts`: Express routes for `/roster`, `/roster/:discordUserId`, and `/roster/sync`.
 - `LilyAi/httpDocsRoutes.ts`: Express routes for `/docs/upload`, `/docs/unverified` (`?view=queue` summary & `:id` detail), `/rewrite`, and atomic `/verify` (`409` rewriting guards).
-- `LilyAi/httpRoleRoutes.ts`: Express routes under `/api/lilyai/roles/task*` for listing roles, toggling auto-swap, custom role CRUD, and routing simulation.
+- `LilyAi/httpRoleRoutes.ts`: Express routes under `/api/lilyai/roles/task*` and `/api/lilyai/roles/permission` for listing roles, toggling auto-swap and `auto`/`strict` permissions, custom role CRUD, and routing simulation.
 - `LilyAi/httpAgentProfileGenRoutes.ts`: Express routes for `/agent-profile/emotes/generate/status` and single/batch AI emote preview generation.
-- `LilyAi/httpAgentProfileMediaRoutes.ts`: Express routes for 10-slot Emote Pool CRUD (`409` cap, upload/AI sources), random picking, binary `/media/:id` streaming, and public read-only CORS.
+- `LilyAi/httpAgentProfileMediaRoutes.ts`: Express routes for 10-slot Emote Pool CRUD (`409` cap, upload/AI sources), random picking, binary `/media/:id` streaming (EmotePool + ephemeral generated media), and public read-only CORS.
 - `LilyAi/httpAgentProfileRoutes.ts`: Express routes under `/api/lilyai/agent-profile*` for base profile CRUD, avatar upload/default/SVG reset, and mounting emote & generator routes.
 - `LilyAi/httpRouter.ts`: `createLilyAiExpressRouter()` exposing `/api/lilyai/*` endpoints.
 - `LilyAi/mcpToolRoutes.ts`: Registers `/search`, `/research`, `/ask`, `/uma`, `/tool`, `/mcp-sync` routes and read/write MCP tool role gating.
+- `LilyAi/imageToolWiring.ts`: Registers the multi-source `lily_attach_image` tool (`emote`, `generate`, `url`) with optional structured embed fields.
 - `LilyAi/projectToolWiring.ts`: Registers role-gated read tools (`project_blueprint_read`, `project_memory_recall`, `coding_history_read`, `memory_search_unified`) for owners, operators, and `/v1` read keys.
-- `LilyAi/agentToolWiring.ts`: Registers schema-typed memory, knowledge, task, Discord, Telegram, and MCP listing tools and prepares role-filtered LLM tool declarations.
-- `LilyAi/orchestrator.ts`: `createLilyAiSystem()` wiring all LilyAi subsystems, Neon persistence, auto MCP sync, and `Discord`, `Telegram`, `Tools`, and `Mcp`.
+- `LilyAi/agentToolWiring.ts`: Registers schema-typed memory, knowledge, task, Discord, Telegram, image attachment, and MCP listing tools and prepares role-filtered LLM tool declarations.
+- `LilyAi/orchestrator.ts`: `createLilyAiSystem()` wiring all LilyAi subsystems, media attachment service, Neon persistence, auto MCP sync, and `Discord`, `Telegram`, `Tools`, and `Mcp`.
 - `LilyAi/index.ts`: Public barrel exports for `LilyAi`.
 - `LilyAi/README.md`: Domain documentation for `LilyAi`.
 - `LilyAi/REFERENCE.md`: AI Assistant Framework architecture reference mapping blueprint pillars to current and planned modules.
 
 ### `Discord/` (Discord Adapter & Full REST API v10)
 - `Discord/types.ts`: Discord configuration, inbound/outbound payload, and adapter contracts.
-- `Discord/adapter.ts`: `createDiscordAdapter()` normalizing events, formatting replies, and sending outbound messages.
-- `Discord/restTypes.ts`: Shared REST v10 transport, error, and config status contracts.
-- `Discord/restClient.ts`: Native `fetch` REST client, `assertSnowflake()`, `DiscordApiError`, and rate-limit retry handling.
+- `Discord/adapter.ts`: `createDiscordAdapter()` normalizing events, formatting systemized replies/embeds, and sending outbound messages with multipart binary attachments.
+- `Discord/restTypes.ts`: Shared REST v10 transport, multipart form, error, and config status contracts.
+- `Discord/restClient.ts`: Native `fetch` REST client supporting JSON and `FormData` uploads, `assertSnowflake()`, `DiscordApiError`, and rate-limit retry handling.
 - `Discord/channelsApi.ts`: Channel, thread, typing, and permission overwrite request methods.
-- `Discord/messagesApi.ts`: Message, reply, bulk-delete, pin, and reaction request methods.
+- `Discord/messagesApi.ts`: Message, multipart file attachment, reply, bulk-delete, pin, and reaction request methods.
 - `Discord/commandsApi.ts`: Global/guild slash command CRUD and interaction callback/followup methods.
 - `Discord/guildsApi.ts`: Guild, guild channel, member, and role request methods.
 - `Discord/webhooksModApi.ts`: Webhook CRUD/execution, bans, kicks, timeouts, and audit log request methods.
@@ -331,14 +333,17 @@ This document reflects the actual structure, file responsibilities, and dependen
 - `Tests/agentProfileAndEmotes.test.ts`: Unit and HTTP integration tests for magic-byte image validation, 10-per-emotion cap (`409`), random emote selection & fallback, cross-channel prompt injection, and public read-only CORS.
 - `Tests/visualAnchorAndAiEmotes.test.ts`: Unit and HTTP integration tests for default Lily artwork anchor, Visual Appearance Lock, OpenAI-compatible image edit adapter, circular badge frame persistence, and AI-sourced emotes.
 - `Tests/speakingVoiceAndRouterLock.test.ts`: Unit and HTTP integration tests for `SpeakingVoiceConfig` persistence, `ModelRouter` Character Lock enforcement across specialist swaps, robotic-phrasing evaluation, and per-key `/v1` Lily persona locking.
+- `Tests/autoRolePermissions.test.ts`: Unit and HTTP integration tests for default `auto` role permissions without write/swap blocks and `strict` mode toggling.
+- `Tests/messengerImageAttachments.test.ts`: Unit and HTTP integration tests for `lily_attach_image` (`emote`, `generate`, `url`), SSRF guards, and ephemeral `/media/:id` streaming.
+- `Tests/messengerAdapterDelivery.test.ts`: Unit tests for Discord and Telegram multipart binary emote uploads and systemized embed delivery.
 
 ### `Telegram/` (Telegram Adapter, Full Bot API & Mobile Control)
-- `Telegram/types.ts`: Telegram configuration, update/outbound payload, and adapter contracts.
-- `Telegram/adapter.ts`: `createTelegramAdapter()` normalizing updates, formatting replies, and sending outbound messages.
-- `Telegram/restTypes.ts`: Shared Bot API response, keyboard, raw update, and config status contracts.
+- `Telegram/types.ts`: Telegram configuration, update/outbound payload, attachment/embed, and adapter contracts.
+- `Telegram/adapter.ts`: `createTelegramAdapter()` normalizing updates, formatting systemized captions/embeds, and sending outbound messages and media uploads.
+- `Telegram/restTypes.ts`: Shared Bot API response, multipart upload, keyboard, raw update, and config status contracts.
 - `Telegram/validators.ts`: Chat/user ID validators, HTTPS SSRF URL validation, and `TelegramApiError`.
-- `Telegram/restClient.ts`: Native `fetch` Bot API client and rate-limit retry handling.
-- `Telegram/messagesApi.ts`: Send/edit/delete/forward/copy/pin messages, chat actions, and photo/document methods.
+- `Telegram/restClient.ts`: Native `fetch` Bot API client supporting JSON + `FormData` multipart calls and rate-limit retry handling.
+- `Telegram/messagesApi.ts`: Send/edit/delete/forward/copy/pin messages, chat actions, URL photo/animation/document, and multipart binary media buffer methods.
 - `Telegram/commandsApi.ts`: Bot command CRUD, callback query acknowledgement, and mobile inline keyboard builder.
 - `Telegram/updatesApi.ts`: `getMe`, webhook management, and `getUpdates` API methods.
 - `Telegram/groupsApi.ts`: Group info, admin/member lookup, ban/unban/restrict, and forum topic methods.

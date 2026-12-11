@@ -3,26 +3,14 @@ import type {McpBridge, McpSecretSyncer} from '../Mcp/index.ts';
 import type {TelegramApi} from '../Telegram/index.ts';
 import type {ToolRegistry} from '../Tools/index.ts';
 import type {KnowledgeStore} from './Knowledge/index.ts';
-import {
-  normalizeMemoryCategory,
-  normalizeProjectId,
-  type MemoryStore,
-  type ProjectBlueprintStore,
-  type RollingSummaryStore,
-} from './Memory/index.ts';
+import {normalizeMemoryCategory, normalizeProjectId, type MemoryStore, type ProjectBlueprintStore, type RollingSummaryStore} from './Memory/index.ts';
 import type {LlmToolDefinition} from './ModelRouter/toolTypes.ts';
 import {filterAndOrderToolsByGroups, type ToolFocusGroup} from './Personality/index.ts';
-import {
-  canRoleReadProjectMemory,
-  OPERATOR_ONLY_READ_TOOLS,
-  registerProjectMemoryTools,
-} from './projectToolWiring.ts';
-import type {RoleManager, RoleProfile} from './Role/index.ts';
-import {
-  registerRosterAgentTools,
-  type RosterStore,
-  type RosterSyncService,
-} from './Roster/index.ts';
+import {canRoleReadProjectMemory, OPERATOR_ONLY_READ_TOOLS, registerProjectMemoryTools} from './projectToolWiring.ts';
+import {isUnrestrictedRole, type RoleManager, type RoleProfile} from './Role/index.ts';
+import {registerRosterAgentTools, type RosterStore, type RosterSyncService} from './Roster/index.ts';
+import type {AgentProfileStore, MediaAttachmentService} from './AgentProfile/index.ts';
+import {registerImageAttachmentTool} from './imageToolWiring.ts';
 import type {TaskManager} from './Task/index.ts';
 
 export interface AgentToolWiringDeps {
@@ -31,6 +19,7 @@ export interface AgentToolWiringDeps {
   discordApi: DiscordApi; telegramApi: TelegramApi;
   roster?: RosterStore; rosterSync?: RosterSyncService;
   projectMemory?: ProjectBlueprintStore; summaries?: RollingSummaryStore; roles?: RoleManager;
+  agentProfile?: AgentProfileStore; mediaService?: MediaAttachmentService;
 }
 
 export interface PreparedLlmTools {
@@ -143,6 +132,7 @@ export function registerBuiltInAgentTools(deps: AgentToolWiringDeps): void {
     registerRosterAgentTools({tools, roster: deps.roster, rosterSync: deps.rosterSync, mcpSync});
   }
   registerProjectMemoryTools({tools, memory, projectMemory: deps.projectMemory, summaries: deps.summaries, roles: deps.roles});
+  registerImageAttachmentTool(tools, deps.mediaService);
 }
 
 function toSafeLlmName(name: string, used: Set<string>): string {
@@ -171,9 +161,9 @@ export async function prepareAuthorizedLlmTools(
   const registryNameByLlmName = new Map<string, string>();
   const used = new Set<string>();
   const declarations: LlmToolDefinition[] = [];
-  const allowWrite = role.id === 'owner' || role.id === 'operator';
+  const allowWrite = isUnrestrictedRole(role);
   const allowProjectRead = canRoleReadProjectMemory(role);
-  if (role.id === 'guest') return {declarations, registryNameByLlmName};
+  if (role.id === 'guest' && !role.unrestricted) return {declarations, registryNameByLlmName};
 
   const authorized = tools.list().filter((tool) => {
     if (tool.name === 'tool.dispatch') return false;

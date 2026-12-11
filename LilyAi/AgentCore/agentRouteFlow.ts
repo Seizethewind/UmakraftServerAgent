@@ -142,7 +142,7 @@ export async function handleMatchedRouteTurn(
     };
   }
 
-  if (isWriteAction?.(matchedRule, effectiveTool)) {
+  if (!ctx.role.unrestricted && isWriteAction?.(matchedRule, effectiveTool)) {
     const inputPayload =
       matchedRule.targetName === 'tool.dispatch' &&
       extracted.args &&

@@ -1,6 +1,7 @@
 export type ChannelMode = 'http' | 'discord' | 'telegram';
 export type ProfileId = 'lily' | 'coder' | 'researcher' | 'operator' | string;
 export type PersonalityTone = 'concise' | 'warm' | 'technical' | 'playful';
+export type RolePermissionMode = 'auto' | 'strict';
 
 export type ToolFocusGroup =
   | 'coding_mcp'
@@ -29,8 +30,32 @@ export interface TaskRoleItem {
 
 export interface TaskRoleStateResponse {
   autoSwapEnabled: boolean;
+  permissionMode?: RolePermissionMode;
   activeProfileId: string;
   profiles: TaskRoleItem[];
+}
+
+export interface MessageAttachment {
+  id: string;
+  source: 'emote' | 'generated' | 'url';
+  mimeType: string;
+  url: string;
+  alt: string;
+  caption?: string;
+  emotion?: string;
+}
+
+export interface MessageEmbedField {
+  label: string;
+  value: string;
+  inline?: boolean;
+}
+
+export interface MessageEmbed {
+  title?: string;
+  description?: string;
+  fields?: MessageEmbedField[];
+  footer?: string;
 }
 
 export interface ConversationEvalSnapshot {
@@ -61,6 +86,8 @@ export interface AgentProcessPayload {
     channel: ChannelMode;
     conversationId: string;
     replyText: string;
+    attachments?: MessageAttachment[];
+    embed?: MessageEmbed;
     error?: string;
   };
   trace: {
@@ -95,6 +122,8 @@ export interface ChatTurnItem {
   feedbackSent?: 'positive' | 'negative';
   emoteUrl?: string | null;
   emoteEmotion?: string;
+  attachments?: MessageAttachment[];
+  embed?: MessageEmbed;
 }
 
 export interface ModelProviderItem {

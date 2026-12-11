@@ -1,13 +1,15 @@
-import {BookOpen, Bot, Code2, Sparkles, Terminal, Wrench} from 'lucide-react';
-import type {ProfileId, TaskRoleItem} from '../types/conversation.ts';
+import {BookOpen, Bot, Code2, Lock, Sparkles, Terminal, Unlock, Wrench} from 'lucide-react';
+import type {ProfileId, RolePermissionMode, TaskRoleItem} from '../types/conversation.ts';
 
 interface WebChatRoleBarProps {
   profileId: ProfileId;
   autoSwapEnabled: boolean;
+  permissionMode: RolePermissionMode;
   taskRoles: TaskRoleItem[];
   resolvedProfileId: ProfileId;
   resolvedProfileName?: string;
   onToggleAutoSwap: (enabled: boolean) => Promise<void> | void;
+  onTogglePermissionMode: (mode: RolePermissionMode) => Promise<void> | void;
   onProfileChange: (profile: ProfileId) => Promise<void> | void;
 }
 
@@ -29,10 +31,12 @@ function RoleIcon({id}: {id: ProfileId}) {
 export function WebChatRoleBar({
   profileId,
   autoSwapEnabled,
+  permissionMode,
   taskRoles,
   resolvedProfileId,
   resolvedProfileName,
   onToggleAutoSwap,
+  onTogglePermissionMode,
   onProfileChange,
 }: WebChatRoleBarProps) {
   const roles = taskRoles.length > 0
@@ -59,6 +63,22 @@ export function WebChatRoleBar({
         >
           <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Auto</span>
+        </button>
+
+        <button
+          type="button"
+          aria-pressed={permissionMode === 'auto'}
+          onClick={() => void onTogglePermissionMode(permissionMode === 'auto' ? 'strict' : 'auto')}
+          className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            permissionMode === 'auto'
+              ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-200'
+              : 'border-amber-500/50 bg-amber-500/10 text-amber-200'
+          }`}
+        >
+          {permissionMode === 'auto'
+            ? <Unlock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            : <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+          <span>{permissionMode === 'auto' ? 'Permissions: Auto' : 'Permissions: Strict'}</span>
         </button>
 
         {roles.map((role) => {
@@ -89,6 +109,8 @@ export function WebChatRoleBar({
         {autoSwapEnabled
           ? `Auto-swap active · Last: ${activeName}`
           : `Locked role: ${roles.find((r) => r.id === profileId)?.name ?? profileId} · Click Auto to resume`}
+        {' · '}
+        {permissionMode === 'auto' ? 'Tools & swaps unrestricted' : 'Strict role gating'}
       </p>
     </div>
   );

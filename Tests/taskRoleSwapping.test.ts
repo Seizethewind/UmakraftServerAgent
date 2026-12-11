@@ -75,7 +75,7 @@ test('prepareAuthorizedLlmTools focuses specialist tools while never escalating 
   tools.register({name: 'project_blueprint_read', description: 'Read blueprint', accessLevel: 'read', source: 'local', execute: async () => ({})});
   tools.register({name: 'mcp_patch_file', description: 'Write file', accessLevel: 'write', source: 'mcp', execute: async () => ({})});
 
-  const roles = createRoleManager();
+  const roles = createRoleManager({permissionMode: 'strict'});
   const memberRole = roles.resolveRole({id: 'm1', channel: 'discord', senderId: 'regular-member', conversationId: 'c1', text: 'debug code', timestamp: new Date().toISOString()});
   const ownerRole = roles.resolveRole({id: 'm2', channel: 'http', senderId: 'workspace-user', conversationId: 'c2', text: 'debug code', timestamp: new Date().toISOString()});
 

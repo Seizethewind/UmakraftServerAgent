@@ -42,6 +42,8 @@ export type {
   TelegramRestClient,
 } from './restTypes.ts';
 export type {
+  ResolveTelegramMediaFn,
+  ResolvedTelegramMediaAsset,
   TelegramAdapter,
   TelegramConfig,
   TelegramOutboundMessage,

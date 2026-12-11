@@ -87,6 +87,7 @@ test('Discord/Telegram owners & operators and /v1 read API keys get read access 
   process.env.LILYAI_OPERATOR_IDS = 'op-1';
   try {
     const sys = createLilyAiSystem();
+    sys.roles.setPermissionMode('strict');
     sys.projectMemory.upsertBlueprint('lilysandbox', {title: 'LilySandbox', stack: 'Node + TS', summary: 'Sandbox server'});
     sys.projectMemory.addMemoryEntry({projectId: 'lilysandbox', category: 'coding_agent', title: 'Run #1', summary: 'Fixed SSE parser'});
 

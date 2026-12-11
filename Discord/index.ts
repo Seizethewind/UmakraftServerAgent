@@ -28,6 +28,8 @@ export type {
   DiscordConfig,
   DiscordInboundEvent,
   DiscordOutboundMessage,
+  ResolveDiscordMediaFn,
+  ResolvedMediaAsset,
 } from './types.ts';
 export {
   createWebhooksModApi,

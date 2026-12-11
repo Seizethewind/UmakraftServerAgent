@@ -9,6 +9,7 @@ export interface DiscordRequestOptions {
   method?: DiscordRequestMethod;
   query?: DiscordQueryParams;
   body?: unknown;
+  formData?: FormData;
   reason?: string;
   authenticated?: boolean;
 }

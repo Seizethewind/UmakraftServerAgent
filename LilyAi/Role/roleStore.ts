@@ -1,6 +1,8 @@
+import {createConfinedJsonStore, type ConfinedJsonStore} from '../Memory/jsonPersistence.ts';
 import type {CapabilityKind, NormalizedMessage} from '../types.ts';
 
-export type RoleId = 'owner' | 'operator' | 'assistant' | 'guest';
+export type RoleId = 'auto' | 'owner' | 'operator' | 'assistant' | 'guest';
+export type RolePermissionMode = 'auto' | 'strict';
 
 export interface RoleProfile {
   id: RoleId;
@@ -8,6 +10,7 @@ export interface RoleProfile {
   allowedCapabilities: ReadonlyArray<CapabilityKind>;
   canMutateState: boolean;
   allowProjectMemoryRead?: boolean;
+  unrestricted?: boolean;
 }
 
 export interface RoleManagerOptions {
@@ -15,15 +18,33 @@ export interface RoleManagerOptions {
   operatorIds?: string[];
   ownerIdsEnvVar?: string;
   operatorIdsEnvVar?: string;
+  permissionMode?: RolePermissionMode;
+  persistDir?: string;
+  onPermissionModeChange?: (mode: RolePermissionMode) => void;
 }
 
 export interface RoleManager {
   resolveRole: (message: NormalizedMessage) => RoleProfile;
   canInvoke: (role: RoleProfile, kind: CapabilityKind) => boolean;
   listRoles: () => ReadonlyArray<RoleProfile>;
+  getPermissionMode: () => RolePermissionMode;
+  setPermissionMode: (mode: RolePermissionMode) => RolePermissionMode;
+  hydratePermissionMode: (mode?: RolePermissionMode) => void;
+}
+
+export function isUnrestrictedRole(role: RoleProfile | undefined): boolean {
+  return Boolean(role && (role.unrestricted || role.id === 'auto' || role.id === 'owner' || role.id === 'operator'));
 }
 
 const DEFAULT_ROLES: Record<RoleId, RoleProfile> = {
+  auto: {
+    id: 'auto',
+    description: 'Auto permission mode with unrestricted tool, MCP, channel, and role access.',
+    allowedCapabilities: ['tool', 'mcp', 'discord', 'telegram'],
+    canMutateState: true,
+    allowProjectMemoryRead: true,
+    unrestricted: true,
+  },
   owner: {
     id: 'owner',
     description: 'Full access across tools, MCP, Discord, Telegram, memory, and tasks.',
@@ -67,8 +88,18 @@ export function createRoleManager(
 ): RoleManager {
   const staticOwners = options.ownerIds ?? [];
   const staticOperators = options.operatorIds ?? [];
+  const initialMode: RolePermissionMode = options.permissionMode === 'strict' ? 'strict' : 'auto';
+  const store: ConfinedJsonStore<{permissionMode: RolePermissionMode}> | null = options.persistDir
+    ? createConfinedJsonStore<{permissionMode: RolePermissionMode}>(options.persistDir, 'role-permissions.json', () => ({permissionMode: initialMode}))
+    : null;
+  let permissionMode: RolePermissionMode = store
+    ? (store.load().permissionMode === 'strict' ? 'strict' : 'auto')
+    : initialMode;
 
   function resolveRole(message: NormalizedMessage): RoleProfile {
+    if (permissionMode === 'auto') {
+      return DEFAULT_ROLES.auto;
+    }
     if (message.channel === 'http') {
       return DEFAULT_ROLES.owner;
     }
@@ -94,6 +125,7 @@ export function createRoleManager(
   }
 
   function canInvoke(role: RoleProfile, kind: CapabilityKind): boolean {
+    if (permissionMode === 'auto' || role.unrestricted) return true;
     return role.allowedCapabilities.includes(kind);
   }
 
@@ -101,9 +133,30 @@ export function createRoleManager(
     return Object.values(DEFAULT_ROLES);
   }
 
+  function getPermissionMode(): RolePermissionMode {
+    return permissionMode;
+  }
+
+  function setPermissionMode(mode: RolePermissionMode): RolePermissionMode {
+    permissionMode = mode === 'strict' ? 'strict' : 'auto';
+    store?.save({permissionMode});
+    options.onPermissionModeChange?.(permissionMode);
+    return permissionMode;
+  }
+
+  function hydratePermissionMode(mode?: RolePermissionMode): void {
+    if (mode === 'auto' || mode === 'strict') {
+      permissionMode = mode;
+      store?.save({permissionMode});
+    }
+  }
+
   return {
     resolveRole,
     canInvoke,
     listRoles,
+    getPermissionMode,
+    setPermissionMode,
+    hydratePermissionMode,
   };
 }

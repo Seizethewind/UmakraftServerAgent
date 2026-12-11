@@ -79,6 +79,10 @@ export interface TelegramRestClient {
     methodName: string,
     payload?: Record<string, unknown>,
   ) => Promise<T>;
+  callMultipart: <T = unknown>(
+    methodName: string,
+    formData: FormData,
+  ) => Promise<T>;
   getWebhookSecret: () => string | undefined;
   getConfigStatus: () => TelegramConfigStatus;
 }

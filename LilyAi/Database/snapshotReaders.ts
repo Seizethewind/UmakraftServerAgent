@@ -5,6 +5,7 @@ import type {KnowledgeStore} from '../Knowledge/knowledgeStore.ts';
 import type {LearningStore} from '../Learning/learningStore.ts';
 import type {MemoryCategory, MemoryStore, ProjectBlueprintStore, RollingSummaryStore} from '../Memory/index.ts';
 import type {PersonalityManager} from '../Personality/personalityStore.ts';
+import type {RoleManager} from '../Role/index.ts';
 import type {RosterStore} from '../Roster/types.ts';
 import type {UnverifiedDocsStore} from '../Docs/unverifiedDocsStore.ts';
 import type {ApiKeyStore} from '../Gateway/types.ts';
@@ -30,6 +31,7 @@ export interface LilyCoreStores {
   apiKeys?: ApiKeyStore;
   resilience?: RouterResilienceStore;
   agentProfile?: AgentProfileStore;
+  roles?: RoleManager;
 }
 
 export function buildLocalSnapshotReaders(stores: LilyCoreStores): LocalSnapshotReaders {
@@ -128,6 +130,7 @@ export function buildLocalSnapshotReaders(stores: LilyCoreStores): LocalSnapshot
       },
       tasks: stores.tasks.listTasks(),
       personality: {activeProfileId: stores.personality.getActiveProfileId(), profiles: stores.personality.listProfiles()},
+      rolePermissionMode: stores.roles?.getPermissionMode(),
       conversationPolicy: stores.conversation.getPolicy(),
       mcpServers: stores.mcp.listServers(),
       memberRoster: stores.roster?.listMembers() ?? [],

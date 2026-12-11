@@ -19,7 +19,7 @@ import type {LlmChatMessage, ModelRouter} from '../ModelRouter/index.ts';
 import {buildFallbackPrompt} from '../Prompts/index.ts';
 import {composeResponse} from '../Response/index.ts';
 import type {RoleManager, RoleProfile} from '../Role/index.ts';
-import type {NormalizedMessage, RouteResponse} from '../types.ts';
+import type {MessageAttachment, MessageEmbed, NormalizedMessage, RouteResponse} from '../types.ts';
 
 export interface ConversationTrace {
   intent: ConversationIntent;
@@ -63,10 +63,10 @@ function attachToolSummary(plan: ConversationPlan, names: string[]): Conversatio
   if (names.length === 0) return plan;
   const preview = names.slice(0, 35).join(', ');
   const suffix = names.length > 35 ? ` (+${names.length - 35} more)` : '';
-  return {
-    ...plan,
-    systemPrompt: `${plan.systemPrompt}\nAvailable tools (${names.length}): ${preview}${suffix}.`,
-  };
+  const imgHint = names.includes('lily_attach_image')
+    ? ' You may call lily_attach_image (up to 2 per reply) to attach an EmotePool reaction, generated image, or safe https:// URL, plus optional embedTitle/embedFields.'
+    : '';
+  return {...plan, systemPrompt: `${plan.systemPrompt}\nAvailable tools (${names.length}): ${preview}${suffix}.${imgHint}`};
 }
 
 export async function runConversationalTurn(params: ConversationalTurnParams): Promise<{
@@ -92,6 +92,8 @@ export async function runConversationalTurn(params: ConversationalTurnParams): P
   let providerId = 'deterministic';
   let finalBody = '';
   let behaviorAction: BehaviorAction = 'proceed';
+  const turnAttachments: MessageAttachment[] = [];
+  let turnEmbed: MessageEmbed | undefined;
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
     const generated = await modelRouter.generate({
@@ -107,10 +109,12 @@ export async function runConversationalTurn(params: ConversationalTurnParams): P
       break;
     }
 
-    const writeCall = generated.toolCalls.find((call) => {
-      const regName = prepared.registryNameByLlmName.get(call.name) ?? call.name;
-      return tools.list().find((t) => t.name === regName)?.accessLevel === 'write';
-    });
+    const writeCall = !ctx.role.unrestricted
+      ? generated.toolCalls.find((call) => {
+          const regName = prepared.registryNameByLlmName.get(call.name) ?? call.name;
+          return tools.list().find((t) => t.name === regName)?.accessLevel === 'write';
+        })
+      : undefined;
     if (writeCall && behavior) {
       const regName = prepared.registryNameByLlmName.get(writeCall.name) ?? writeCall.name;
       const denied = authorizeTool?.(ctx.role, regName, ctx.message);
@@ -142,6 +146,11 @@ export async function runConversationalTurn(params: ConversationalTurnParams): P
                 senderId: ctx.message.senderId,
                 conversationId: ctx.message.conversationId,
               });
+              if (res.ok && res.output && typeof res.output === 'object') {
+                const bag = res.output as {__lilyAttachment?: MessageAttachment; __lilyEmbed?: MessageEmbed};
+                if (bag.__lilyAttachment && turnAttachments.length < 2) turnAttachments.push(bag.__lilyAttachment);
+                if (bag.__lilyEmbed) turnEmbed = bag.__lilyEmbed;
+              }
               return res.ok ? res.output : {error: res.error ?? 'Tool execution failed.'};
             })(),
           );
@@ -150,7 +159,12 @@ export async function runConversationalTurn(params: ConversationalTurnParams): P
   }
 
   if (!finalBody) finalBody = fallbackText;
-  const response = composeResponse(ctx, {ok: true, body: finalBody});
+  const response = composeResponse(ctx, {
+    ok: true,
+    body: finalBody,
+    attachments: turnAttachments.length > 0 ? turnAttachments : undefined,
+    embed: turnEmbed,
+  });
   if (!conversation || !basePlan) {
     return {response, modelProvider: providerId, behaviorAction};
   }

@@ -68,6 +68,7 @@ test('LilyAi exposes MCP and system tools in AI chat, auto-runs reads for all, a
 
   try {
     const lily = createLilyAiSystem();
+    lily.roles.setPermissionMode('strict');
     let bannerUpdated = '';
 
     lily.tools.register({

@@ -11,7 +11,7 @@ import type {ToolRegistry} from '../Tools/index.ts';
 import type {PendingConfirmation} from './Behavior/index.ts';
 import {assertMcpToolAuthorized} from './mcpToolRoutes.ts';
 import {canRoleReadProjectMemory, OPERATOR_ONLY_READ_TOOLS} from './projectToolWiring.ts';
-import type {RoleManager, RoleProfile} from './Role/index.ts';
+import {isUnrestrictedRole, type RoleManager, type RoleProfile} from './Role/index.ts';
 import type {ExtendedLilyAiRouter} from './Router/index.ts';
 import type {NormalizedMessage, RouteResponse, RouteRule} from './types.ts';
 
@@ -35,7 +35,7 @@ export function registerSystemCapabilities(deps: CapabilityWiringDeps): void {
         : invocation.target;
     if (invocation.target === 'mcp.sync') {
       const role = roles.resolveRole(invocation.source);
-      if (role.id !== 'owner' && role.id !== 'operator') {
+      if (!isUnrestrictedRole(role)) {
         throw new Error(`Role "${role.id}" cannot run mcp.sync; owner or operator role required.`);
       }
     }
@@ -53,7 +53,7 @@ export function registerSystemCapabilities(deps: CapabilityWiringDeps): void {
 
   router.registerCapability('mcp', async (invocation) => {
     const role = roles.resolveRole(invocation.source);
-    if (role.id !== 'owner' && role.id !== 'operator') {
+    if (!isUnrestrictedRole(role)) {
       throw new Error(`Role "${role.id}" is not permitted to invoke MCP.`);
     }
     const result = await mcp.invoke(invocation.target, invocation.input);
@@ -92,8 +92,7 @@ export function buildBehaviorToolHooks(deps: {
     const isSelfService = toolName === 'roster_link_self';
     if (
       (toolName === 'mcp.sync' || (meta?.accessLevel === 'write' && !isSelfService)) &&
-      role.id !== 'owner' &&
-      role.id !== 'operator'
+      !isUnrestrictedRole(role)
     ) {
       return `Role "${role.id}" cannot run write tool "${toolName}"; owner or operator role required.`;
     }

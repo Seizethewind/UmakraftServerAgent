@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {ArrowLeft, Pencil, Plus, Sparkles, Trash2} from 'lucide-react';
+import {ArrowLeft, Lock, Pencil, Plus, Sparkles, Trash2, Unlock} from 'lucide-react';
 import {useTaskRoles} from '../hooks/useTaskRoles.ts';
 import type {TaskRoleItem} from '../types/conversation.ts';
 import {TaskRoleEditor} from './TaskRoleEditor.tsx';
@@ -29,12 +29,28 @@ export function RolesView({onBack, onRolesChanged}: RolesViewProps) {
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-50">LilyAi Task Roles</h1>
             <p className="text-xs text-slate-400">
-              Specialist role swapping per message while preserving caller security permissions.
+              Specialist role swapping per message with Auto unrestricted or Strict role-gated permissions.
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={rolesApi.permissionMode === 'auto'}
+            disabled={rolesApi.saving}
+            onClick={() => void rolesApi.togglePermissionMode(rolesApi.permissionMode === 'auto' ? 'strict' : 'auto')}
+            className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl border px-3.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              rolesApi.permissionMode === 'auto'
+                ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
+                : 'border-amber-500/60 bg-amber-500/15 text-amber-200'
+            }`}
+          >
+            {rolesApi.permissionMode === 'auto'
+              ? <Unlock className="h-4 w-4 shrink-0" aria-hidden="true" />
+              : <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />}
+            <span>{rolesApi.permissionMode === 'auto' ? 'Permissions: Auto' : 'Permissions: Strict'}</span>
+          </button>
           <button
             type="button"
             aria-pressed={rolesApi.autoSwapEnabled}

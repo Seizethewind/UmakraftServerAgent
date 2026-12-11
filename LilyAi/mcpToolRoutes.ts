@@ -1,6 +1,6 @@
 import type {McpSecretSyncer} from '../Mcp/index.ts';
 import type {ToolRegistry} from '../Tools/index.ts';
-import type {RoleManager} from './Role/index.ts';
+import {isUnrestrictedRole, type RoleManager} from './Role/index.ts';
 import type {NormalizedMessage} from './types.ts';
 import type {ExtendedLilyAiRouter} from './Router/index.ts';
 
@@ -18,7 +18,7 @@ export function assertMcpToolAuthorized(
 ): void {
   const role = roles.resolveRole(source);
   const meta = tools.list().find((t) => t.name === toolName);
-  if (meta?.source !== 'mcp') {
+  if (meta?.source !== 'mcp' || role.unrestricted || role.id === 'auto') {
     return;
   }
   if (role.id === 'guest') {
@@ -26,7 +26,7 @@ export function assertMcpToolAuthorized(
       `Role "${role.id}" is not permitted to invoke MCP tool "${toolName}".`,
     );
   }
-  if (meta.accessLevel === 'write' && role.id !== 'owner' && role.id !== 'operator') {
+  if (meta.accessLevel === 'write' && !isUnrestrictedRole(role)) {
     throw new Error(
       `Role "${role.id}" cannot run write MCP tool "${toolName}"; owner or operator role required.`,
     );
